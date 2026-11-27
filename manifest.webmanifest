@@ -1,0 +1,17 @@
+{
+  "name": "找出藏起来的小猫",
+  "short_name": "找出藏起来的小猫",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e7eef5",
+  "theme_color": "#e7eef5",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
