@@ -31,7 +31,8 @@ body.hk-hint .rules-strip { display: none; }
 
 .hint-pop {
   position: static;
-  height: 150px;
+  height: auto;                /* grows with the copy, capped at 150px */
+  max-height: 150px;
   padding: 8px 10px 9px;
   gap: 6px;
   border-radius: 16px;
@@ -66,7 +67,7 @@ body.hk-hint .rules-strip { display: none; }
 /* short viewports (landscape phones): the card must not eat board space,
    so it shrinks to the exact height the hidden topbar + pills gave back */
 @media (max-height: 540px) {
-  .hint-pop { height: 106px; padding: 6px 8px 7px; gap: 4px; }
+  .hint-pop { max-height: 106px; padding: 6px 8px 7px; gap: 4px; }
   .hint-pop p { font-size: 12.5px; line-height: 1.34; }
   .hint-pop .btn { min-height: 30px; font-size: 13px; border-radius: 10px; }
 }
