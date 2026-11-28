@@ -92,6 +92,16 @@ body.hk-hint .rules-strip { display: none; }
   box-shadow: 0 2px 6px #e1060040;
 }
 .hk-demo.is-out { animation: hkOut .5s ease both; }
+
+/* demo for "only one cell left" hints ------------------------------------- */
+.hk-fade { border-radius: 8px; background: #2430444d; box-shadow: inset 0 0 0 2px #2430443d; }
+.hk-ring.is-pulse { animation: hkIn .28s ease both, hkPulse 1.05s ease-in-out .3s infinite; }
+.hk-tag.is-ok { background: #f07a4a; box-shadow: 0 2px 6px #f07a4a45; }
+@keyframes hkPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 4px #f07a4a2e; }
+  50% { transform: scale(1.07); box-shadow: 0 0 0 10px #f07a4a1a; }
+}
+
 @keyframes hkIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes hkOut { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
