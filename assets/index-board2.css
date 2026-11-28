@@ -459,3 +459,4 @@ html,body{background:#f7ecd8}
 .stam-meter-track{height:8px;border-radius:999px;background:#e7d7bb;overflow:hidden}
 .stam-meter-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffd75e,#f5a623);transition:width .55s linear}
 .stam-full{font-size:12px;color:var(--ink-soft)}
+.stam-cost{font-size:12px;font-weight:700;color:#b08a5e;margin-top:-2px}
