@@ -25,5 +25,72 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      /* Two jobs, both about keeping the board the exact same size while the
+         hint card is open:
+         1. fallback for browsers without :has() -- the topbar and the rule
+            pills step aside, exactly like the CSS rule does;
+         2. when the screen is too short for a 150px card (landscape phones,
+            small Androids) the board would get squeezed, so the card gives the
+            space back instead. 109.8px is the break-even point: hiding the
+            topbar and the pills frees exactly 60+31 = 91px, the dock was 18.8. */
+      (function () {
+        var root = document.getElementById("root");
+        var queued = false;
+        var COMFY = 150;
+        var SAFE = 109;
+
+        function boardRoom() {
+          var wrap = document.querySelector(".board-wrap");
+          if (!wrap) return null;
+          var cs = getComputedStyle(wrap);
+          var w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          var h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+          return { w: w, h: h };
+        }
+
+        function fit(pop) {
+          pop.style.height = "";
+          var room = boardRoom();
+          if (room && room.h < room.w - 0.5) {
+            pop.style.height = SAFE + "px";   /* width-limited: 150px is free */
+          }
+          var p = pop.querySelector("p");
+          if (p) {
+            if (!p.dataset.watch) {
+              p.dataset.watch = "1";
+              p.addEventListener("scroll", function () { mark(p); }, { passive: true });
+            }
+            mark(p);
+          }
+        }
+
+        function mark(p) {
+          var more = p.scrollHeight - p.scrollTop - p.clientHeight > 2;
+          p.classList.toggle("is-more", more);
+        }
+
+        function sync() {
+          queued = false;
+          var pop = document.querySelector(".hint-pop");
+          document.body.classList.toggle("hk-hint", !!pop);
+          if (pop) fit(pop);
+        }
+
+        function schedule() {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(sync);
+        }
+
+        if (window.MutationObserver) {
+          new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true });
+        }
+        window.addEventListener("resize", schedule, { passive: true });
+        window.addEventListener("orientationchange", schedule, { passive: true });
+        schedule();
+      })();
+    </script>
+
   </body>
 </html>

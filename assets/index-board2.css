@@ -1,41 +1,99 @@
 :root{--night: #e7eef5;--night-deep: #dfe8f1;--ink: #243044;--ink-soft: #5c6b7c;--paper: #ffffff;--paper-2: #f4f7fb;--persimmon: #f07a4a;--persimmon-deep: #d85d30;--gold: #e2b15a;--conflict: #e10600;--hint: #e07a2e;--safe-top: env(safe-area-inset-top, 0px);--safe-bottom: env(safe-area-inset-bottom, 0px);color-scheme:light;font-family:PingFang SC,Hiragino Sans GB,Noto Sans SC,Source Han Sans SC,Microsoft YaHei,sans-serif}*{box-sizing:border-box}html,body,#root{height:100%;margin:0}html,body{overflow:hidden;overscroll-behavior:none;background:#e7eef5;color:var(--ink);-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}.app{height:var(--app-height, 100dvh);max-width:520px;margin:0 auto;position:relative;display:flex;flex-direction:column;padding-top:var(--safe-top);overflow:hidden}.screen{flex:1;min-height:0;display:flex;flex-direction:column}.top-actions{display:flex;align-items:center;gap:2px;min-width:0}.topbar{display:grid;grid-template-columns:auto 1fr 48px;align-items:center;gap:8px;min-height:52px;padding:6px 12px 2px}.topbar.bare{grid-template-columns:1fr 48px}.top-title{text-align:center;min-width:0}.top-title strong{display:block;font-size:18px;letter-spacing:.08em}.top-title span,.brand-mini{color:var(--ink-soft);font-size:12px}.brand-mini{padding-left:8px;letter-spacing:.02em;font-size:13px;font-weight:700;line-height:1.3}.settings-body{display:flex;flex-direction:column;gap:8px;padding-top:12px}.setting-row{display:flex;justify-content:space-between;align-items:center;min-height:56px;padding:0 16px;border-radius:16px;background:var(--paper);color:var(--ink);font-size:17px;font-weight:700}.setting-note{margin:0 6px 8px;color:var(--ink-soft);font-size:13px;line-height:1.5}.text-btn,.icon-btn{min-width:48px;min-height:44px;border-radius:12px}.text-btn{justify-self:start;padding:0 8px;color:var(--ink);font-weight:700}.text-btn:disabled{opacity:.35}.icon-btn{display:grid;place-items:center;color:var(--ink)}.icon-btn svg,.tool svg{width:26px;height:26px}.icon-spacer{width:48px}.hero{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px 8px;text-align:center}.moon{position:absolute;width:min(168px,42vw);aspect-ratio:1;border-radius:50%;top:6%;right:10%;background:radial-gradient(circle at 32% 32%,#fff8e6,#f3d7a4 46%,#e4b56a 80%);box-shadow:0 0 50px #f3d7a461}.moon:after{content:"";position:absolute;width:18px;height:14px;border-radius:50%;background:#c4944e47;top:38%;left:28%}.hero-cat{width:min(230px,68vw);height:auto;max-height:34vh;position:relative;z-index:1}.hero h1{position:relative;z-index:1;margin:4px 0 0;max-width:16em;font-size:clamp(26px,6.4vw,36px);line-height:1.25;letter-spacing:.04em;font-weight:800}.hero p{position:relative;z-index:1;margin:10px 0 0;color:var(--ink-soft);font-size:15px;line-height:1.55}.home-sheet{background:var(--paper);color:var(--ink);border-radius:28px 28px 0 0;padding:18px 18px calc(14px + var(--safe-bottom));display:flex;flex-direction:column;gap:10px;box-shadow:0 -12px 40px #0000002e}.progress-line{margin:0;text-align:center;color:var(--ink-soft);font-size:13px}.btn{min-height:52px;border-radius:16px;font-size:17px;font-weight:700}.btn.primary{background:var(--persimmon);color:#fff}.btn.primary:active{background:var(--persimmon-deep)}.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px #2a21182e}.fine{margin:0;text-align:center;color:var(--ink-soft);font-size:12px}.status{margin:2px 16px 0;min-height:2.7em;text-align:center;color:var(--ink-soft);font-size:14px;line-height:1.45}.status.is-bad{color:var(--conflict);font-weight:700}.status.is-hint{color:#b86112;font-weight:700}.rules-strip{flex:0 0 auto;height:auto;min-height:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px;margin:2px 10px 4px;padding:0;background:transparent;color:var(--ink);text-align:center}.rules-strip p{margin:0;padding:6px 10px;border-radius:999px;background:#fff;box-shadow:0 1px 2px #243a5a14;font-size:12px;line-height:1.3;font-weight:700;color:#3c4c5e}.hud{flex:0 0 28px;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 12px 2px;color:var(--ink);font-size:12px;font-weight:700;white-space:nowrap}.hearts{display:inline-flex;gap:1px}.heart{color:#c5d0dc}.heart.on{color:#e25b6a}.timer.is-low{color:#d23b32}.coord{position:absolute;z-index:6;color:#243044b8;font-size:9px;font-weight:700;line-height:1;pointer-events:none}.coord.row{left:3px;top:50%;transform:translateY(-50%)}.coord.col{top:3px;left:50%;transform:translate(-50%)}.home-stats{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.home-stats span{display:inline-flex;align-items:center;gap:4px}.plus{width:22px;height:22px;border-radius:50%;background:#e7eef5;color:var(--ink);font-weight:800}.gate-note{margin:8px 14px 0;color:#9a3412;font-size:13px;font-weight:700;text-align:center}.gate-note.dark{margin:0}.tool-plus{font-size:22px;line-height:1;font-weight:800}.board-wrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;padding:4px 12px 6px;overflow:hidden}.tray{position:relative;flex:none;padding:0;border-radius:18px;background:transparent}.board{position:absolute;inset:0;display:grid;gap:4px;padding:0;border-radius:0;overflow:hidden;touch-action:none;background:transparent}.cell{position:relative;display:block;min-width:0;min-height:0;width:100%;height:100%;padding:0;overflow:hidden;border:0;border-radius:8px;touch-action:none;-webkit-touch-callout:none}.cell:active{filter:brightness(.95)}.mark{position:absolute;left:50%;top:50%;width:72%;height:72%;transform:translate(-50%,-50%);pointer-events:none;z-index:4}.shade,.shade-source{position:absolute;inset:0;pointer-events:none;z-index:2}.shade{background:#5078b038;box-shadow:inset 0 0 0 1.5px #30588c73}.shade-source{background:#3070ba33;box-shadow:inset 0 0 0 3px #124894eb}.guide-line,.guide-region,.guide-open,.guide-target{position:absolute;inset:0;pointer-events:none}.guide-line{background:#e2b15a47;z-index:1}.guide-region{z-index:2;box-shadow:inset 0 0 0 3px #5c2e8ce6}.guide-open{z-index:3;box-shadow:inset 0 0 0 3px #1d4e89}.guide-target{z-index:5;box-shadow:inset 0 0 0 4px #e36b3c}.hint-dock{flex:0 0 auto;height:auto;margin:0 12px 2px;border-radius:14px;background:transparent;color:var(--ink);padding:0 10px;display:flex;flex-direction:column;justify-content:flex-start;gap:0;min-height:0;position:relative;z-index:6;overflow:visible}.hint-dock p{margin:0;font-size:13px;line-height:1.45;overflow:hidden;flex:0 0 auto}.hint-dock.is-open{height:calc(13px * 1.45);min-height:calc(13px * 1.45);overflow:visible;background:transparent;box-shadow:none;padding:0}.hint-pop{position:absolute;left:0;right:0;top:0;z-index:7;background:#fff;border-radius:14px;box-shadow:0 8px 24px #243a5a2e;padding:8px 10px;display:flex;flex-direction:column;gap:6px}.hint-dock .is-bad{color:var(--conflict);font-weight:700}.hint-dock .is-hint{color:#b86112;font-weight:700}.hint-dock .btn{flex:0 0 auto;min-height:40px;font-size:15px}.x-mark{width:46%;height:46%;filter:drop-shadow(0 0 1px rgba(36,52,74,.45))}.x-mark.is-alert{filter:none}.cell.is-near,.cell.is-hint,.cell.is-coach{z-index:1}.cell.is-coach:before,.cell.is-hint:before{content:"";position:absolute;inset:3px;border:3px solid #f07a4a;border-radius:8px;pointer-events:none;z-index:3}.cell.is-coach{animation:coach 1.15s ease-in-out infinite}.cell.is-solved .mark{animation:hop .7s ease}@keyframes coach{0%,to{filter:brightness(1)}50%{filter:brightness(1.08)}}@keyframes hop{0%,to{transform:translate(-50%,-50%)}40%{transform:translate(-50%,-62%)}}.toolbar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 12px calc(10px + var(--safe-bottom))}.tool{min-height:56px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#fff;color:var(--ink);box-shadow:0 1px 2px #243a5a14;font-size:13px;font-weight:700}.tool:disabled{opacity:.38}.tool.is-armed{background:#e36b3ce6;color:#fff}.tool-word{font-size:16px}.coach{flex:0 1 auto;max-height:30vh;overflow:auto;margin:0 12px 8px;background:var(--paper);color:var(--ink);border-radius:18px;padding:12px 14px 14px}.coach-kicker{margin:0;font-size:13px;letter-spacing:.12em;color:var(--persimmon-deep);font-weight:700}.coach-body{margin:4px 0 0;font-size:15px;line-height:1.5}.coach .btn{margin-top:10px;width:100%}.scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 14px calc(18px + var(--safe-bottom))}.level-group{margin-bottom:18px}.level-group h2{margin:8px 4px 10px;font-size:14px;font-weight:700;letter-spacing:.08em;color:var(--ink-soft)}.level-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.level-card{position:relative;min-height:78px;text-align:left;border-radius:16px;background:var(--paper);color:var(--ink);padding:12px 12px 10px}.level-card.is-current{box-shadow:inset 0 0 0 2px var(--persimmon)}.level-card.is-done{background:#f3e2c8}.lv-name{display:block;font-size:18px;font-weight:800;letter-spacing:.06em}.lv-meta{display:block;margin-top:4px;color:var(--ink-soft);font-size:12px}.stamp{position:absolute;width:34px;height:34px;right:6px;bottom:4px}.overlay{position:absolute;inset:0;z-index:6;background:#24304447;display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + var(--safe-bottom))}.sheet{width:min(100%,420px);background:var(--paper);color:var(--ink);border-radius:24px;padding:16px 16px 14px;text-align:center;display:flex;flex-direction:column;gap:10px}.sheet h2{margin:0;font-size:28px;letter-spacing:.08em}.sheet p{margin:0;color:var(--ink-soft);line-height:1.5}.win-cat{width:96px;height:96px;margin:0 auto}.home{overflow:auto}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media(min-width:420px){.level-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:900px){body{display:grid;place-items:center}.app{width:min(440px,calc(100vw - 48px));height:min(880px,calc(var(--app-height, 100dvh) - 40px));border-radius:32px;overflow:hidden;border:1px solid rgba(36,58,90,.08);box-shadow:0 24px 60px #243a5a1f;background:#e7eef5}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
-/* --- hint card overlay (mobile Safari) -------------------------------------
-   The hint panel used to grow downward from .hint-dock (top: 0), so a long card
-   covered the top rows of the board. It now grows UPWARD from .hint-dock and
-   stops on the top edge of the HUD row (hearts / streak / cats / timer), which
-   is painted above it:
-   - never overlaps board cells or the .toolbar buttons
-   - never covers the HUD row, so lives / streak / cats / countdown stay visible
-   - stays absolutely positioned, so opening or closing it never reflows the
-     board: cell size is identical in both states
-   The collapsed dock keeps a fixed one-line height for the same reason.
+
+/* --- hint card (mobile Safari) ---------------------------------------------
+   The hint panel used to float upward from a one-line .hint-dock, which left
+   only ~91px for it and clipped the explanation to three lines.
+   It is now a real layout row above the HUD:
+   - the HUD (lives / streak / cats / countdown) moves DOWN, never covered
+   - the card takes exactly the space freed by the topbar and the rule pills
+     while it is open, so the board keeps its width-limited size
+   - fixed 150px height, so opening / closing never reflows the cells
    -------------------------------------------------------------------------- */
 .hud { position: relative; z-index: 9; }
+
 .hint-dock { height: calc(13px * 1.45); min-height: calc(13px * 1.45); overflow: hidden; }
+
 .hint-dock.is-open {
-  height: calc(13px * 1.45);
-  min-height: calc(13px * 1.45);
+  order: -1;              /* sits above the HUD, which moves down below it */
+  height: auto;
+  min-height: 0;
   overflow: visible;
-  background: transparent;
-  box-shadow: none;
   padding: 0;
+  margin: 0 12px 3px;
 }
-/* bottom offset = dock line + HUD bottom margin + HUD height, so the card ends
-   exactly on the HUD's top edge instead of running into the board */
-.hint-pop { top: auto; bottom: calc(13px * 1.45 + 30px); padding: 3px 8px 5px; gap: 4px; }
+
+/* :has() is the sync path (iOS 15.4+); body.hk-hint is the JS fallback */
+.app:has(.hint-pop) .topbar,
+.app:has(.hint-pop) .rules-strip,
+body.hk-hint .topbar,
+body.hk-hint .rules-strip { display: none; }
+
+.hint-pop {
+  position: static;
+  height: 150px;
+  padding: 8px 10px 9px;
+  gap: 6px;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #243a5a24;
+  overflow: hidden;
+}
+
 .hint-pop p {
+  flex: 1 1 auto;
+  white-space: pre-line;
+  min-height: 0;
   margin: 0;
   font-size: 13px;
-  line-height: 1.3;
-  max-height: calc(13px * 1.3 * 3);   /* exactly three whole lines, rest scrolls */
+  line-height: 1.4;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  /* fade the bottom edge so "there is more, scroll" is visible without adding
-     any element; the fade sits on empty space when the text already fits */
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 9px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 9px), transparent);
 }
-.hint-pop .btn { min-height: 30px; font-size: 14px; border-radius: 12px; line-height: 1.2; }
+
+/* only while the text really overflows: fade the last line, so "there is more,
+   scroll" is obvious and the copy is never cut mid-glyph without a clue */
+.hint-pop p.is-more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 17px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 17px), transparent);
+}
+
+.hint-acts { flex: 0 0 auto; display: flex; gap: 8px; }
+.hint-pop .btn { flex: 1 1 0; min-height: 34px; font-size: 14px; border-radius: 11px; line-height: 1.15; }
+.hint-pop .btn.ghost { background: #fff5ed; color: #b86112; box-shadow: inset 0 0 0 1.5px #f07a4a5c; }
+
+/* short viewports (landscape phones): the card must not eat board space,
+   so it shrinks to the exact height the hidden topbar + pills gave back */
+@media (max-height: 540px) {
+  .hint-pop { height: 106px; padding: 6px 8px 7px; gap: 4px; }
+  .hint-pop p { font-size: 12.5px; line-height: 1.34; }
+  .hint-pop .btn { min-height: 30px; font-size: 13px; border-radius: 10px; }
+}
+
+/* --- board demo overlay: pure decoration, never intercepts a tap ----------- */
+.hk-demo { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+.hk-demo > i { position: absolute; display: block; animation: hkIn .28s ease both; }
+.hk-ring { border: 3px solid #f07a4a; border-radius: 10px; background: #fff6efb8; box-shadow: 0 0 0 4px #f07a4a2e; }
+.hk-dead { border-radius: 8px; background: #2430445e; }
+.hk-band { border: 3px solid #e10600; border-radius: 12px; background: #e1060014; box-shadow: 0 0 0 4px #e1060024; }
+.hk-tag {
+  position: absolute;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #e10600;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+  animation: hkIn .28s ease both;
+  box-shadow: 0 2px 6px #e1060040;
+}
+.hk-demo.is-out { animation: hkOut .5s ease both; }
+@keyframes hkIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes hkOut { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .hk-demo > i, .hk-demo .hk-tag, .hk-demo.is-out { animation: none !important; }
+  .hk-demo.is-out { opacity: 0; }
+}
