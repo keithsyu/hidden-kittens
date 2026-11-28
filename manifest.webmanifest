@@ -3,8 +3,8 @@
   "short_name": "找出藏起来的小猫",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#e7eef5",
-  "theme_color": "#e7eef5",
+  "background_color": "#fbf2e2",
+  "theme_color": "#fbf2e2",
   "lang": "zh-CN",
   "icons": [
     {
