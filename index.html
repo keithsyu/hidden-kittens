@@ -51,9 +51,13 @@
 
         function fit(pop) {
           pop.style.height = "";
+          pop.style.maxHeight = "";
           var room = boardRoom();
           if (room && room.h < room.w - 0.5) {
-            pop.style.height = SAFE + "px";   /* width-limited: 150px is free */
+            /* the board is height-limited: give back exactly what the hidden
+               topbar + pills freed, so the cells never change size */
+            pop.style.height = SAFE + "px";
+            pop.style.maxHeight = "none";
           }
           var p = pop.querySelector("p");
           if (p) {
