@@ -419,3 +419,43 @@ html,body{background:#f7ecd8}
 .screen.levels .level-card.is-done::after{color:#c98a3c}
 .screen.settings .setting-row{background:#fff;color:#4a3524;border-radius:16px;box-shadow:0 3px 0 #ead6b6,0 8px 18px #b99a6b20}
 .screen.settings .setting-note{color:#a98e6c}
+
+/* ===== 体力（上限 50） ===== */
+.gh-stam{padding:0 10px 0 7px;gap:5px}
+.gh-stam i{
+  width:19px;height:19px;flex:0 0 19px;border-radius:50%;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.6 1.5 4.2 13.4c-.3.4 0 .9.5.9h5.1l-1.6 8c-.1.6.6.9 1 .4l9.6-12c.3-.4 0-.9-.5-.9h-5.2l1.5-7.8c.1-.6-.6-.9-1-.5Z' fill='%238a4c00'/%3E%3C/svg%3E") center/11px 11px no-repeat,
+             radial-gradient(circle at 34% 28%,#fff6c8,#ffcb45 60%,#eda00c);
+  box-shadow:inset 0 0 0 2px #ffffff73,0 1px 2px #00000022;
+}
+.gh-stam span{font-size:15px;font-weight:800;letter-spacing:.2px}
+.gh-stam b{font-size:11px;font-weight:700;color:#b79b78;margin-left:-4px}
+.gh-stam.is-out span{color:#c94b32}
+.gh-stam.is-out i{filter:saturate(.3) brightness(1.06)}
+.gh-big.is-out{
+  background:linear-gradient(#cdc2ac,#b6a88d);
+  box-shadow:0 6px 0 #9b8d74,0 12px 22px #8d7f6640;
+  text-shadow:0 2px 0 #6f645088;
+}
+.gh-big.is-out::after{display:none}
+.stam-sheet{gap:11px;padding-top:20px}
+.stam-badge{
+  width:62px;height:62px;margin:0 auto;border-radius:21px;display:grid;place-items:center;
+  background:radial-gradient(circle at 36% 28%,#fff5c6,#ffcb45 62%,#eda00c);
+  box-shadow:0 4px 0 #d99310,inset 0 0 0 3px #ffffff66;
+}
+.stam-badge i{
+  width:28px;height:28px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.6 1.5 4.2 13.4c-.3.4 0 .9.5.9h5.1l-1.6 8c-.1.6.6.9 1 .4l9.6-12c.3-.4 0-.9-.5-.9h-5.2l1.5-7.8c.1-.6-.6-.9-1-.5Z' fill='%238a4c00'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.stam-sheet.is-empty .stam-badge{
+  background:radial-gradient(circle at 36% 28%,#e7dcc8,#cbbda4 62%,#b3a288);
+  box-shadow:0 4px 0 #9c8d72,inset 0 0 0 3px #ffffff4d;
+}
+.stam-sheet h2{font-size:24px}
+.stam-meter{display:flex;flex-direction:column;gap:6px}
+.stam-meter-top{display:flex;align-items:baseline;justify-content:space-between;font-size:12px;font-weight:700;color:var(--ink-soft)}
+.stam-meter-top strong{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.stam-meter-track{height:8px;border-radius:999px;background:#e7d7bb;overflow:hidden}
+.stam-meter-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffd75e,#f5a623);transition:width .55s linear}
+.stam-full{font-size:12px;color:var(--ink-soft)}
