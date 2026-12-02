@@ -175,15 +175,17 @@ function layoutBoard() {
   const wrap = app.querySelector(".board-wrap");
   const board = app.querySelector(".board");
   if (!wrap || !board) return;
-  // 底座内边距 10px、1px 描边（两侧共 2px）、格子间隙 5px（大盘收 4px）
-  const pad = 10;
+  // 底座内边距 8px、1px 描边（两侧共 2px）、格子间隙 3px
+  const pad = 8;
   const rim = 2;
-  const gap = n >= 9 ? 4 : 5;
+  const gap = 3;
   const availW = wrap.clientWidth - 32;
   const availH = wrap.clientHeight - 12;
   const inner = Math.min(availW, availH) - 2 * pad - rim - (n - 1) * gap;
   // 关键：格子尺寸只由棋盘可用区域决定，提示卡开合、标记多少都不会改动它。
-  const cell = Math.max(18, Math.floor(inner / n));
+  // 10×10 封顶 30px，再大就挤到底栏了。
+  const cap = n >= 10 ? 30 : 999;
+  const cell = Math.max(18, Math.min(cap, Math.floor(inner / n)));
   const size = cell * n + (n - 1) * gap + 2 * pad + rim;
   board.style.setProperty("--cell", `${cell}px`);
   board.style.setProperty("--gap", `${gap}px`);
@@ -331,37 +333,80 @@ function tap(i) {
   }
 }
 
+/** 滑动时给一个格子落标记：只想加不想减，滑过已标记的格子保持原样 */
+function dragMark(i) {
+  if (!game || game.cats.has(i)) return;
+  if (game.hypo) {
+    // 滑动只铺虚线圆，不做三态循环，免得一路滑过去把标记擦掉
+    if (game.drafts.has(i)) return;
+    game.marks.delete(i);
+    game.towels.delete(i);
+    game.drafts.add(i);
+  } else {
+    if (game.marks.has(i)) return;
+    game.drafts.delete(i);
+    game.towels.delete(i);
+    game.marks.add(i);
+  }
+  paintCell(i);
+}
+
 function bindBoard() {
   const grid = app.querySelector("[data-grid]");
-  if (!grid) return;
+  const board = app.querySelector(".board");
+  if (!grid || !board) return;
+
+  // 用坐标换算格子下标，而不是 elementFromPoint：
+  // 手指滑过缝隙、滑到圆角外面时也能判出目标格，不会中断。
+  function hit(px, py) {
+    const n = game.level.size;
+    const box = grid.getBoundingClientRect();
+    const px2 = parseFloat(getComputedStyle(board).getPropertyValue("--cell")) || 0;
+    const gap = parseFloat(getComputedStyle(board).getPropertyValue("--gap")) || 0;
+    if (!px2) return -1;
+    const step = px2 + gap;
+    const c = Math.floor((px - box.left) / step);
+    const r = Math.floor((py - box.top) / step);
+    if (c < 0 || c >= n || r < 0 || r >= n) return -1;
+    return r * n + c;
+  }
+
+  // 两次指针采样之间可能跨好几格，沿直线补齐，快速滑动也不漏格
+  function walk(from, to, cb) {
+    const n = game.level.size;
+    const x1 = from % n, y1 = Math.floor(from / n);
+    const x2 = to % n, y2 = Math.floor(to / n);
+    const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+    for (let s = 0; s <= steps; s++) {
+      const t = steps ? s / steps : 0;
+      const x = Math.round(x1 + (x2 - x1) * t);
+      const y = Math.round(y1 + (y2 - y1) * t);
+      cb(y * n + x);
+    }
+  }
+
   grid.addEventListener("pointerdown", (e) => {
-    const cell = e.target.closest(".cell");
-    if (!cell || !game || game.done) return;
-    drag = { start: Number(cell.dataset.i), moved: false };
+    if (!game || game.done) return;
+    if (e.button > 0) return;
+    const i = hit(e.clientX, e.clientY);
+    if (i < 0) return;
+    drag = { start: i, last: i, moved: false };
+    // 手指/鼠标滑出棋盘范围也继续收到事件，不会被当作中断
+    try { grid.setPointerCapture(e.pointerId); } catch (err) {}
   });
+
   grid.addEventListener("pointermove", (e) => {
     if (!drag || !game) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const cell = el && el.closest ? el.closest(".cell") : null;
-    if (!cell) return;
-    const i = Number(cell.dataset.i);
-    if (i !== drag.start) drag.moved = true;
-    if (!drag.moved) return;
-    if (game.hypo) {
-      // 滑动只铺虚线圆，不做三态循环，免得一路滑过去把标记擦掉
-      if (!game.drafts.has(i) && !game.cats.has(i)) {
-        game.marks.delete(i);
-        game.towels.delete(i);
-        game.drafts.add(i);
-        paintCell(i);
-      }
-    } else if (!game.marks.has(i) && !game.cats.has(i)) {
-      game.drafts.delete(i);
-      game.towels.delete(i);
-      game.marks.add(i);
-      paintCell(i);
+    const i = hit(e.clientX, e.clientY);
+    if (i < 0 || i === drag.last) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      dragMark(drag.start);
     }
+    walk(drag.last, i, dragMark);
+    drag.last = i;
   });
+
   grid.addEventListener("pointerup", () => {
     if (!drag) return;
     const moved = drag.moved;
@@ -369,7 +414,12 @@ function bindBoard() {
     drag = null;
     if (!moved) tap(i);
   });
+
   grid.addEventListener("pointercancel", () => {
+    drag = null;
+  });
+
+  grid.addEventListener("lostpointercapture", () => {
     drag = null;
   });
 }
@@ -654,7 +704,8 @@ function paintOutline(cells) {
   const pad = parseFloat(cs.getPropertyValue("--pad")) || 0;
   if (!cell) return;
   const stride = cell + gap;
-  const o = 2; // 轮廓外扩 2px，落在缝隙里，不压住圆角小方块
+  // 轮廓落在缝隙里、沿高亮块外沿走一圈；四角各外扩半个缝隙，转折处正好接上
+  const d0 = gap / 2 + 1;
   const size = board.clientWidth;
   let svg = old;
   if (!svg) {
@@ -673,14 +724,12 @@ function paintOutline(cells) {
     const c = i % n;
     const x = pad + c * stride;
     const y = pad + r * stride;
-    const x0 = x - o - (at(r, c - 1) ? gap : 0);
-    const x1 = x + cell + o + (at(r, c + 1) ? gap : 0);
-    const y0 = y - o - (at(r - 1, c) ? gap : 0);
-    const y1 = y + cell + o + (at(r + 1, c) ? gap : 0);
-    if (!at(r - 1, c)) d.push(`M${x0} ${y - o}H${x1}`);
-    if (!at(r + 1, c)) d.push(`M${x0} ${y + cell + o}H${x1}`);
-    if (!at(r, c - 1)) d.push(`M${x - o} ${y0}V${y1}`);
-    if (!at(r, c + 1)) d.push(`M${x + cell + o} ${y0}V${y1}`);
+    const l = x - d0, rt = x + cell + d0;
+    const t = y - d0, bt = y + cell + d0;
+    if (!at(r - 1, c)) d.push(`M${l} ${t}H${rt}`);
+    if (!at(r + 1, c)) d.push(`M${l} ${bt}H${rt}`);
+    if (!at(r, c - 1)) d.push(`M${l} ${t}V${bt}`);
+    if (!at(r, c + 1)) d.push(`M${rt} ${t}V${bt}`);
   }
   svg.innerHTML = `<path d="${d.join("")}" fill="none" stroke="rgba(226, 148, 72, 0.92)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
