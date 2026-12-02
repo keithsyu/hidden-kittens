@@ -2,11 +2,29 @@
 const KEY = "capy-onsen-v3";
 const LEGACY = "gemao-v1";
 
+// 每套皮肤三张大图（首页 / 通关 / 复活）都跟着皮肤走，缺图时前端用棋子图顶上
 export const SKINS = [
-  { id: "default", name: "泡汤水豚", file: "piece-capybara-default.png", price: 0, desc: "头顶橘子，本店招牌" },
-  { id: "hedgehog", name: "小刺猬", file: "piece-hedgehog.png", price: 300, desc: "缩成一团也能泡" },
-  { id: "glasses", name: "墨镜水豚", file: "piece-capybara-glasses.png", price: 300, desc: "泡汤也要有型" },
-  { id: "duck", name: "温泉小鸭", file: "piece-duck.png", price: 300, desc: "隔壁池子来串门" },
+  {
+    id: "default", name: "泡汤水豚", file: "piece-capybara-default.png", price: 0,
+    desc: "头顶橘子，本店招牌",
+    home: "home-capybara.png", win: "win-capybara.png", revive: "revive-capybara.png",
+  },
+  {
+    id: "hedgehog", name: "小刺猬", file: "piece-hedgehog.png", price: 300,
+    desc: "缩成一团也能泡",
+    home: "home-hedgehog.png", win: "win-hedgehog.png", revive: "revive-hedgehog.png",
+  },
+  {
+    id: "glasses", name: "墨镜水豚", file: "piece-capybara-glasses.png", price: 300,
+    desc: "泡汤也要有型",
+    home: "home-capybara-glasses.png", win: "win-capybara-glasses.png",
+    revive: "revive-capybara-glasses.png",
+  },
+  {
+    id: "duck", name: "温泉小鸭", file: "piece-duck.png", price: 300,
+    desc: "隔壁池子来串门",
+    home: "home-duck.png", win: "win-duck.png", revive: "revive-duck.png",
+  },
 ];
 
 const EMPTY = () => ({
