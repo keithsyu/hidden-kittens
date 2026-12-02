@@ -65,6 +65,8 @@ grep -rn "document\|window\|localStorage" src/core/   # 只应命中注释
 
 存档 key `capy-onsen-v4`，实时保存已通关关卡、金币、体力与恢复时间戳、皮肤，以及当前这一局的落子 / 红叉 / 草稿 / 剩余时间 / 剩余心数；回到首页可「继续闯关」直接接上。旧 `capy-onsen-v3` 与 `gemao-v1` 会自动迁移。
 
+皮肤在 `assets/store.js` 的 `SKINS` 里，每套带一个 `animal` 字段（水豚 / 刺猬 / 鸭子）。界面文案里的物种叫法都从 `animal()` 取，`src/core/hints.js` 的 `explain()` 也接受调用方传入的叫法，所以加新皮肤只需补一条 `animal`，不必再翻字符串。应用名「水豚泡汤」不随皮肤变。
+
 ## 本地预览
 
 ```bash

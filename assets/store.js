@@ -24,11 +24,14 @@ import { LEVELS } from "../src/core/levels.js";
 const LEGACY_V3 = "capy-onsen-v3";
 const LEGACY_V2 = "gemao-v1";
 
-// 每套皮肤三张大图（首页 / 通关 / 复活）都跟着皮肤走，缺图时前端用棋子图顶上
+// 每套皮肤三张大图（首页 / 通关 / 复活）都跟着皮肤走，缺图时前端用棋子图顶上。
+// animal 是这套皮肤的物种叫法，界面文案里的「水豚 / 刺猬 / 鸭子」都从这里取，
+// 换皮肤就不用再改字符串。
 export const SKINS = [
   {
     id: "default",
     name: "泡汤水豚",
+    animal: "水豚",
     file: "piece-capybara-default.png",
     price: 0,
     desc: "头顶橘子，本店招牌",
@@ -39,6 +42,7 @@ export const SKINS = [
   {
     id: "hedgehog",
     name: "小刺猬",
+    animal: "刺猬",
     file: "piece-hedgehog.png",
     price: 300,
     desc: "缩成一团也能泡",
@@ -49,6 +53,7 @@ export const SKINS = [
   {
     id: "glasses",
     name: "墨镜水豚",
+    animal: "水豚",
     file: "piece-capybara-glasses.png",
     price: 300,
     desc: "泡汤也要有型",
@@ -59,6 +64,7 @@ export const SKINS = [
   {
     id: "duck",
     name: "温泉小鸭",
+    animal: "鸭子",
     file: "piece-duck.png",
     price: 300,
     desc: "隔壁池子来串门",

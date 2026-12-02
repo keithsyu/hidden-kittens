@@ -45,6 +45,8 @@ const LOCK_ICON =
   '<svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="1.6" y="6" width="8.8" height="6.8" rx="1.7" fill="currentColor"/></svg>';
 const skin = () => S.SKINS.find((s) => s.id === S.get().skin) || S.SKINS[0];
 const skinFile = () => skin().file;
+// 棋子在文案里的叫法跟着皮肤走（水豚 / 刺猬 / 鸭子），别在字符串里写死物种
+const animal = () => skin().animal || "水豚";
 
 const clockText = (sec) => {
   const s = Math.max(0, Math.round(sec));
@@ -96,7 +98,7 @@ function screenHome() {
       ${artImg(skin().home, "hero")}
       <h1>水豚<span>泡汤</span></h1>
       <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
-      <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
+      <p class="desc">每行、每列、每块温泉池，只泡 1 只${animal()}</p>
       <div class="spacer"></div>
       ${
         run
@@ -223,7 +225,7 @@ function screenPlay(id, opts = {}) {
         <button class="icon-btn" data-act="rules" aria-label="玩法">?</button>
       </div>
       <div class="notice">
-        <div class="rule-line">每行 · 每列 · 每块，只留 <b>1 只</b> 水豚</div>
+        <div class="rule-line">每行 · 每列 · 每块，只留 <b>1 只</b>${animal()}</div>
         <div class="status"><span>${level.name} · ${level.difficulty} · ${level.size}×${level.size}</span><span data-prog></span></div>
       </div>
       <div class="board-wrap">
@@ -365,7 +367,7 @@ function paintAll() {
   if (notice) {
     notice.innerHTML = b.hypo
       ? `点一下<em>虚线圆</em>，点两下<em>毛巾</em>，点三下<em>清空</em>`
-      : `每行 · 每列 · 每块，只留 <b>1 只</b> 水豚`;
+      : `每行 · 每列 · 每块，只留 <b>1 只</b>${animal()}`;
   }
 }
 
@@ -613,7 +615,7 @@ function doHint() {
     if (!game.tutorial) persistRun();
     showHint(
       "这一格可以确定",
-      `<p>把已经泡上的水豚排除掉，这一格<b>只剩它</b>能泡。</p><p>放上去之后，这块温泉池会自动变成温泉水面。</p>`
+      `<p>把已经泡上的${animal()}排除掉，这一格<b>只剩它</b>能泡。</p><p>放上去之后，这块温泉池会自动变成温泉水面。</p>`
     );
     if (res.solved) win();
   } else {
@@ -622,7 +624,7 @@ function doHint() {
     b.towels.delete(d.cell);
     paintCell(d.cell);
     if (!game.tutorial) persistRun();
-    showHint("先划掉这一格", `<p>${explain(game.level, b.cats, d.cell)}</p>`);
+    showHint("先划掉这一格", `<p>${explain(game.level, b.cats, d.cell, animal())}</p>`);
   }
 }
 
@@ -655,7 +657,7 @@ function useHint() {
 }
 
 function useReveal() {
-  askAd("reveal", "看一段广告，直接标出 1 只水豚？", () => doReveal());
+  askAd("reveal", `看一段广告，直接标出 1 只${animal()}？`, () => doReveal());
 }
 
 /* ------------------------------ 弹窗 ------------------------------ */
@@ -744,7 +746,7 @@ function showTimeout() {
   const b = game.board;
   const el = modal(
     `<h3>汤凉啦，时间到！</h3>
-     <p>${game.level.name} · 还差 ${b.n - b.catsCount} 只水豚<br>续 ${EXTEND_SECONDS} 秒继续泡，或者重新开一局。</p>
+     <p>${game.level.name} · 还差 ${b.n - b.catsCount} 只${animal()}<br>续 ${EXTEND_SECONDS} 秒继续泡，或者重新开一局。</p>
      <button class="cta" data-act="t-ad">看广告 · 续 ${EXTEND_SECONDS} 秒</button>
      <div class="sub-actions">
        <button data-act="t-coin">${EXTEND_COST} 金币续时</button>
@@ -914,7 +916,7 @@ function openSkins() {
   el.innerHTML = `
     <div class="sheet">
       <div class="sh-head"><b>皮肤衣柜</b><span class="coins">金币 ${s.coins}</span><button class="close" data-act="close">×</button></div>
-      <div class="sh-sub">解锁后，棋盘上的水豚会立刻换装</div>
+      <div class="sh-sub">解锁后，棋盘上的${animal()}会立刻换装</div>
       <div class="skins">${rows}</div>
     </div>`;
   el.addEventListener("click", (e) => {
@@ -1038,8 +1040,8 @@ function renderTutorial() {
   if (hypo) hypo.classList.toggle("lit", tut.step === 3);
 
   const copy = {
-    1: ["每行每列每池，只泡 1 只水豚。", "先看这一行，再看这块同色温泉池。"],
-    2: ["水豚怕挤，上下左右斜角都不能挨着。", "按住格子滑一下，可以连续划叉。"],
+    1: [`每行每列每池，只泡 1 只${animal()}。`, "先看这一行，再看这块同色温泉池。"],
+    2: [`${animal()}怕挤，上下左右斜角都不能挨着。`, "按住格子滑一下，可以连续划叉。"],
     3: ["拿不准就点假设，草稿不扣爱心。", "一点虚线圈，两点毛巾，第三下清空。"],
   }[tut.step];
 
@@ -1151,7 +1153,7 @@ app.addEventListener("click", async (e) => {
   } else if (act === "rules") {
     showHint(
       "怎么泡？",
-      "<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只水豚。水豚怕挤，<b>八向</b>相邻都不行。</p><p>放对了整块池子会变成温泉；放错了会打红叉并扣 1 颗心。拿不准就点「假设」先做草稿。</p>"
+      `<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只${animal()}。${animal()}怕挤，<b>八向</b>相邻都不行。</p><p>放对了整块池子会变成温泉；放错了会打红叉并扣 1 颗心。拿不准就点「假设」先做草稿。</p>`
     );
   } else if (act === "close-hint") {
     closeHint();

@@ -136,18 +136,20 @@ export function deduce(level, cats, marks) {
   return null;
 }
 
-/** 提示文案：说清「为什么这一格可以划掉」 */
-export function explain(level, cats, cell) {
+/** 提示文案：说清「为什么这一格可以划掉」
+ *  animal 是棋子在这套皮肤下的叫法，由调用方注入（默认「水豚」），
+ *  core 不认识皮肤，只负责把词填进句子里。 */
+export function explain(level, cats, cell, animal = "水豚") {
   const n = level.size;
   const r = Math.floor(cell / n);
   const c = cell % n;
   const nb = neighbors(n)[cell];
   for (const i of cats) {
     if (i === cell) continue;
-    if (nb.includes(i)) return "它挨着已经泡上的水豚，八向都不能相邻，先划掉。";
-    if (Math.floor(i / n) === r) return "这一行已经有水豚了，一行只能泡一只。";
-    if (i % n === c) return "这一列已经有水豚了，一列只能泡一只。";
+    if (nb.includes(i)) return `它挨着已经泡上的${animal}，八向都不能相邻，先划掉。`;
+    if (Math.floor(i / n) === r) return `这一行已经有${animal}了，一行只能泡一只。`;
+    if (i % n === c) return `这一列已经有${animal}了，一列只能泡一只。`;
     if (level.regions[i] === level.regions[cell]) return "同一块温泉池只能泡一只，这里得让出来。";
   }
-  return "把已经确定的水豚排除掉，这一格泡不下了。";
+  return `把已经确定的${animal}排除掉，这一格泡不下了。`;
 }
