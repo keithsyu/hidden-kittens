@@ -44,9 +44,11 @@ const pad = (n) => String(n).padStart(3, "0");
 const LOCK_ICON =
   '<svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="1.6" y="6" width="8.8" height="6.8" rx="1.7" fill="currentColor"/></svg>';
 const skin = () => S.SKINS.find((s) => s.id === S.get().skin) || S.SKINS[0];
-const skinFile = () => skin().file;
-// 棋子在文案里的叫法跟着皮肤走（水豚 / 刺猬 / 鸭子），别在字符串里写死物种
-const animal = () => skin().animal || "水豚";
+// 教程关卡固定用水豚演示，棋子和文案都不吃皮肤；正式关卡才跟皮肤走
+const tutSkin = () => (game && game.tutorial ? S.SKINS[0] : skin());
+const skinFile = () => tutSkin().file;
+// 棋子在文案里的叫法跟着皮肤走（水豚 / 小刺猬 / 小鸭），别在字符串里写死物种
+const animal = () => tutSkin().animal || "水豚";
 
 const clockText = (sec) => {
   const s = Math.max(0, Math.round(sec));
@@ -98,7 +100,7 @@ function screenHome() {
       ${artImg(skin().home, "hero")}
       <h1>水豚<span>泡汤</span></h1>
       <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
-      <p class="desc">每行、每列、每块温泉池，只泡 1 只${animal()}</p>
+      <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
       <div class="spacer"></div>
       ${
         run
@@ -1039,9 +1041,10 @@ function renderTutorial() {
   const hypo = app.querySelector('[data-act="hypo"]');
   if (hypo) hypo.classList.toggle("lit", tut.step === 3);
 
+  // 教程固定用水豚演示，文案不跟皮肤变
   const copy = {
-    1: [`每行每列每池，只泡 1 只${animal()}。`, "先看这一行，再看这块同色温泉池。"],
-    2: [`${animal()}怕挤，上下左右斜角都不能挨着。`, "按住格子滑一下，可以连续划叉。"],
+    1: ["每行每列每池，只泡 1 只水豚。", "先看这一行，再看这块同色温泉池。"],
+    2: ["水豚怕挤，上下左右斜角都不能挨着。", "按住格子滑一下，可以连续划叉。"],
     3: ["拿不准就点假设，草稿不扣爱心。", "一点虚线圈，两点毛巾，第三下清空。"],
   }[tut.step];
 
