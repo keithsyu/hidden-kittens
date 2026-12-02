@@ -128,6 +128,10 @@ function screenHome() {
       <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
       <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
       <div class="spacer"></div>
+      <div class="home-foot">
+        <button class="milk" data-act="milk"><img class="milk-icon" src="${ART}icon-milk.png" alt="" />喝牛奶<i>+${MILK_GAIN}⚡</i></button>
+        <div class="meta">已通关 ${S.countCleared()} / ${LEVELS.length}</div>
+      </div>
       ${
         run
           ? `<button class="btn resume" data-act="resume">
@@ -140,10 +144,6 @@ function screenHome() {
       <div class="row2">
         <button class="mini" data-act="skins"><img src="${ART}btn-skin-shop.png" alt="" />皮肤衣柜</button>
         <button class="mini" data-act="levels">选 关</button>
-      </div>
-      <div class="home-foot">
-        <button class="milk" data-act="milk"><img class="milk-icon" src="${ART}icon-milk.png" alt="" />喝牛奶<i>+${MILK_GAIN}⚡</i></button>
-        <div class="meta">已通关 ${S.countCleared()} / ${LEVELS.length}</div>
       </div>
     </div>`;
   bindArtFallback(app);
