@@ -58,6 +58,32 @@ const clockText = (sec) => {
 // 皮肤大图：文件存在就用它；万一缺图，onerror 换成该皮肤的棋子图放大顶上
 const artImg = (file, cls) => `<img class="${cls}" src="${ART}${file}" data-fb="${skinFile()}" alt="" />`;
 
+/** 首页主图：1×4 横排序列帧，靠 CSS 换 background-position 逐帧切换，
+ *  不做 JS 定时器也不解码 4 张图，只加载这一张 sheet。
+ *  注意 url 用绝对地址：浏览器解析 var() 里的相对地址时会按样式表所在目录算。 */
+function heroHTML() {
+  const sk = skin();
+  const src = new URL(ART + (sk.sheet || sk.home), location.href).href;
+  return `<div class="hero-sheet" data-sheet="${src}" style="background-image:url('${src}')" role="img" aria-label="${sk.name}"></div>`;
+}
+
+/** sheet 缺图时退回单张 home 大图，避免首页空一块 */
+function bindHeroSheet() {
+  const el = app.querySelector(".hero-sheet");
+  if (!el) return;
+  const probe = new Image();
+  probe.onerror = () => {
+    const sk = skin();
+    const img = document.createElement("img");
+    img.className = "hero";
+    img.src = `${ART}${sk.home}`;
+    img.dataset.fb = sk.file;
+    el.replaceWith(img);
+    bindArtFallback(app);
+  };
+  probe.src = el.dataset.sheet;
+}
+
 /** 给带 data-fb 的图挂兜底：缺图就换成本皮肤的棋子图，绝不回退默认水豚 */
 function bindArtFallback(scope) {
   scope.querySelectorAll("img[data-fb]").forEach((img) => {
@@ -97,7 +123,7 @@ function screenHome() {
         <div class="chip coins">🪙 <b>${s.coins}</b></div>
         <button class="chip ad" data-act="ad-coins">广告 +${AD_COIN_REWARD}</button>
       </div>
-      ${artImg(skin().home, "hero")}
+      ${heroHTML()}
       <h1>水豚<span>泡汤</span></h1>
       <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
       <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
@@ -116,11 +142,12 @@ function screenHome() {
         <button class="mini" data-act="levels">选 关</button>
       </div>
       <div class="home-foot">
-        <button class="milk" data-act="milk">🥛 喝牛奶<i>+${MILK_GAIN}⚡</i></button>
+        <button class="milk" data-act="milk"><img class="milk-icon" src="${ART}icon-milk.png" alt="" />喝牛奶<i>+${MILK_GAIN}⚡</i></button>
         <div class="meta">已通关 ${S.countCleared()} / ${LEVELS.length}</div>
       </div>
     </div>`;
   bindArtFallback(app);
+  bindHeroSheet();
   startStaminaClock();
 }
 
@@ -262,7 +289,7 @@ function buildBoard() {
   const grid = app.querySelector("[data-grid]");
   grid.innerHTML = level.regions
     .map(
-      (g, i) => `<div class="cell" data-i="${i}" style="background-color:${colors.get(g)}"></div>`
+      (g, i) => `<div class="cell" data-i="${i}" style="--tint:${colors.get(g)}"></div>`
     )
     .join("");
   grid.style.gridTemplateColumns = `repeat(${n}, var(--cell))`;
@@ -315,8 +342,21 @@ function paintCell(i) {
   const el = cellAt(i);
   if (!el || !game) return;
   const b = game.board;
-  el.classList.toggle("water", b.isWater(i) && !b.isRed(i));
+  const wet = b.isWater(i) && !b.isRed(i);
+  el.classList.toggle("water", wet);
   el.classList.toggle("locked", b.isLocked(i) && !b.cats.has(i));
+
+  // 水面贴图跨格连续：贴图 2×2 格一张，按行列奇偶错开取景位置，
+  // 再给热气一个错开的动画相位，免得整片水一起冒泡。
+  if (wet) {
+    const c = i % b.n;
+    const r = Math.floor(i / b.n);
+    el.style.backgroundPosition = `${c % 2 ? 100 : 0}% ${r % 2 ? 100 : 0}%`;
+    el.style.setProperty("--steam-delay", `${-(((r * 3 + c) % 7) * 0.8).toFixed(1)}s`);
+  } else {
+    el.style.backgroundPosition = "";
+    el.style.removeProperty("--steam-delay");
+  }
 
   if (b.cats.has(i)) {
     el.innerHTML = `<img class="piece" src="${ART}${skinFile()}" alt="" />`;

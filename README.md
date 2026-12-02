@@ -26,7 +26,7 @@ src/adapters/             平台适配层（换平台只动这里）
 assets/app.js             界面与交互（只做渲染 + 事件 + 调 core / adapter）
 assets/store.js           会话存档：读 storageAdapter、写 core 的存档结构
 assets/capy.css           设计系统
-public/assets/theme/      棋子、爱心、弹窗、主视觉 PNG
+public/assets/theme/      棋子、爱心、弹窗、主视觉、序列帧、背景与水面贴图 PNG
 tools/validate-levels.mjs 独立关卡校验（唯一解 + 逻辑深度）
 tools/test-core.mjs       core 纯逻辑自测（体力 / 状态机 / 存档迁移 / 唯一解）
 legacy/                   旧「找小猫」版本的打包产物，仅作对照
@@ -61,7 +61,9 @@ grep -rn "document\|window\|localStorage" src/core/   # 只应命中注释
 | 广告金币 | 看一次 +50 金币 |
 | 通关奖励 | 简单 +15 / 正常 +20 / 困难 +35 |
 
-放对一只水豚后，该色块内其余格子自动变成**温泉水面**（CSS 渐变波纹 + 热气动画，后续可换贴图）并锁定。
+放对一只水豚后，该色块内其余格子自动变成**温泉水面**（`tile-onsen-water.png` 贴图，按 2×2 格连续平铺）并锁定；棋盘页背景是 `game-bg-onsen.png`，压在 26% 透明度上只做环境感。
+
+首页主图是 `home-*-sheet.png`——1×4 横排序列帧（闭眼微笑 → 睁眼眨 → 拨水 → 擦汗），用 CSS 换 `background-position` 逐帧切，只加载一张图、不开定时器；上面叠一层很淡的飘动热气。`prefers-reduced-motion` 下停在第一帧。
 
 存档 key `capy-onsen-v4`，实时保存已通关关卡、金币、体力与恢复时间戳、皮肤，以及当前这一局的落子 / 红叉 / 草稿 / 剩余时间 / 剩余心数；回到首页可「继续闯关」直接接上。旧 `capy-onsen-v3` 与 `gemao-v1` 会自动迁移。
 
