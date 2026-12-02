@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#fbf2e2" />
+    <meta name="theme-color" content="#FBF4E8" />
     <meta name="google" content="notranslate" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -14,87 +14,16 @@
     <meta name="format-detection" content="telephone=no" />
     <meta
       name="description"
-      content="找出藏起来的小猫：在彩色格子上放猫。每行、每列、每块颜色各一只，彼此不能挨着。"
+      content="水豚泡汤：每行、每列、每块温泉池只泡一只水豚，怕挤别挨着。治愈系温泉解谜。"
     />
-    <meta name="apple-mobile-web-app-title" content="找出藏起来的小猫" />
-    <title>找出藏起来的小猫</title>
+    <meta name="apple-mobile-web-app-title" content="水豚泡汤" />
+    <title>水豚泡汤</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <script type="module" crossorigin src="./assets/index-board2.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-board2.css">
+    <link rel="stylesheet" href="./assets/capy.css" />
+    <script type="module" src="./assets/app.js"></script>
   </head>
   <body>
-    <div id="root"></div>
-    <script>
-      /* Two jobs, both about keeping the board the exact same size while the
-         hint card is open:
-         1. fallback for browsers without :has() -- the topbar and the rule
-            pills step aside, exactly like the CSS rule does;
-         2. when the screen is too short for a 150px card (landscape phones,
-            small Androids) the board would get squeezed, so the card gives the
-            space back instead. 109.8px is the break-even point: hiding the
-            topbar and the pills frees exactly 60+31 = 91px, the dock was 18.8. */
-      (function () {
-        var root = document.getElementById("root");
-        var queued = false;
-        var COMFY = 150;
-        var SAFE = 109;
-
-        function boardRoom() {
-          var wrap = document.querySelector(".board-wrap");
-          if (!wrap) return null;
-          var cs = getComputedStyle(wrap);
-          var w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-          var h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-          return { w: w, h: h };
-        }
-
-        function fit(pop) {
-          pop.style.height = "";
-          pop.style.maxHeight = "";
-          var room = boardRoom();
-          if (room && room.h < room.w - 0.5) {
-            /* the board is height-limited: give back exactly what the hidden
-               topbar + pills freed, so the cells never change size */
-            pop.style.height = SAFE + "px";
-            pop.style.maxHeight = "none";
-          }
-          var p = pop.querySelector("p");
-          if (p) {
-            if (!p.dataset.watch) {
-              p.dataset.watch = "1";
-              p.addEventListener("scroll", function () { mark(p); }, { passive: true });
-            }
-            mark(p);
-          }
-        }
-
-        function mark(p) {
-          var more = p.scrollHeight - p.scrollTop - p.clientHeight > 2;
-          p.classList.toggle("is-more", more);
-        }
-
-        function sync() {
-          queued = false;
-          var pop = document.querySelector(".hint-pop");
-          document.body.classList.toggle("hk-hint", !!pop);
-          if (pop) fit(pop);
-        }
-
-        function schedule() {
-          if (queued) return;
-          queued = true;
-          requestAnimationFrame(sync);
-        }
-
-        if (window.MutationObserver) {
-          new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true });
-        }
-        window.addEventListener("resize", schedule, { passive: true });
-        window.addEventListener("orientationchange", schedule, { passive: true });
-        schedule();
-      })();
-    </script>
-
+    <div id="app" class="app"></div>
   </body>
 </html>
