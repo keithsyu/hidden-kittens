@@ -11,6 +11,7 @@
  *   3. 数据自洽：regions 长度、区号连续、solution 与 regions 匹配
  *   4. 100 关无同构（旋转/镜像 + 颜色重编号后不重复）
  *   5. 每 4 关一组：3 关简单/正常 + 1 关困难
+ *   6. 每组四关尺寸完全一致（不允许 4×4 简单关配 7×7 困难关）
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -276,6 +277,21 @@ LEVELS.forEach((lv, index) => {
 const bySize = {};
 for (const l of LEVELS) bySize[l.size] = (bySize[l.size] || 0) + 1;
 
+// 每组四关必须是同一尺寸，否则难度波浪会混进「4×4 简单 + 7×7 困难」
+let mixedWaves = 0;
+for (let i = 0; i < LEVELS.length; i += 4) {
+  const group = LEVELS.slice(i, i + 4);
+  const sizes = new Set(group.map((l) => l.size));
+  if (sizes.size !== 1) {
+    mixedWaves++;
+    errors.push({
+      id: group.map((l) => l.id).join(","),
+      name: "第 " + (i / 4 + 1) + " 组",
+      problems: ["一组里混了尺寸 " + [...sizes].map((s) => s + "×" + s).join(" / ")],
+    });
+  }
+}
+
 console.log("水豚泡汤 · 关卡校验");
 console.log("─".repeat(52));
 console.log(`关卡数      ${stats.levels}`);
@@ -284,6 +300,7 @@ console.log(`逻辑可解(0) ${stats.depth0}   （简单 + 正常）`);
 console.log(`允许 1 步   ${stats.depth1}   （困难）`);
 console.log(`尺寸分布    ${Object.entries(bySize).map(([k, v]) => `${k}×${k}:${v}`).join("  ")}`);
 console.log(`同构重复    ${seen.size === stats.levels ? 0 : stats.levels - seen.size}`);
+console.log(`同尺寸组    ${25 - mixedWaves}/25`);
 if (errors.length) {
   console.log("\n不合格：");
   for (const e of errors) console.log(`  ${e.id} ${e.name} — ${e.problems.join("；")}`);
