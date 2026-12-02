@@ -68,16 +68,32 @@ img { display: block; -webkit-user-drag: none; }
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
-/* 棋盘页背景：温泉插画压到很淡，只做环境感，不抢棋盘 */
+/* 棋盘页背景：温泉插画压到很淡，只做环境感，不抢棋盘。
+   底边停在操作栏（清除/提示/额外提示/假设）上沿，插画不被那排盖住；
+   最后 70px 淡出，免得在操作栏边上留一道硬边。 */
 .screen.play { isolation: isolate; }
 .screen.play::before {
   content: "";
-  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  position: absolute;
+  inset: 0 0 calc(var(--dock) + env(safe-area-inset-bottom)) 0;
+  z-index: 0; pointer-events: none;
   background: url("../public/assets/theme/game-bg-onsen.png") center top / cover no-repeat;
   opacity: 0.26;
   /* 顶部压淡一点，别让竹叶抢了规则行和进度的字 */
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0, #000 168px);
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0, #000 168px);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.2) 0,
+    #000 168px,
+    #000 calc(100% - 70px),
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.2) 0,
+    #000 168px,
+    #000 calc(100% - 70px),
+    rgba(0, 0, 0, 0) 100%
+  );
 }
 /* 背景之上、弹窗之下：内容统一抬一层，提示卡（35）与弹窗（50）仍在其上 */
 .screen.play > .topbar,
@@ -141,6 +157,16 @@ img { display: block; -webkit-user-drag: none; }
   .hero-sheet, .hero-sheet::after { animation: none; }
   .hero-sheet::after { opacity: 0.3; }
 }
+/* 矮屏（≤720 高）主图收一档，否则按钮会被挤出屏幕。
+   旧版是靠 flex 把按钮压扁来“塞下”，320×568 下按钮只剩 21px 高。 */
+@media (max-height: 720px) {
+  .hero-sheet { width: min(70vw, 260px); }
+}
+@media (max-height: 620px) {
+  .hero-sheet { width: min(62vw, 210px); }
+  .home h1 { font-size: 26px; }
+  .desc { margin-top: 6px; }
+}
 .home h1 { font-size: 30px; font-weight: 900; letter-spacing: 0.1em; margin-top: 2px; }
 .home h1 span { color: #e8955b; }
 .desc { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; margin-top: 8px; }
@@ -148,6 +174,7 @@ img { display: block; -webkit-user-drag: none; }
 .home .spacer { flex: 1; min-height: 6px; }
 .btn {
   width: 100%;
+  flex: none;          /* 小屏也不许被压扁 */
   height: 54px;
   border-radius: var(--radius);
   background: var(--accent);
@@ -163,9 +190,9 @@ img { display: block; -webkit-user-drag: none; }
 }
 .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
 .btn.ghost { background: var(--chip); color: #b08052; box-shadow: 0 4px 0 var(--chip-line); }
-.row2 { display: flex; gap: 10px; width: 100%; margin-top: 12px; }
+.row2 { display: flex; gap: 10px; width: 100%; margin-top: 12px; flex: none; }
 .mini {
-  flex: 1;
+  flex: 1 0 auto;
   height: 50px;
   border-radius: 16px;
   background: var(--chip);
@@ -461,7 +488,8 @@ img { display: block; -webkit-user-drag: none; }
 .chip.ad { color: #c07a3f; background: #fdeee0; border-color: #f0d3b4; }
 .chip.sm { height: 26px; padding: 0 8px; font-size: 11px; margin-left: auto; }
 .head .sub { margin-left: 8px; }
-.home-foot { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+/* 喝牛奶 + 通关进度：挪到“继续闯关”上方，别压在屏幕最底被浏览器条挡住 */
+.home-foot { width: 100%; flex: none; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .milk {
   display: inline-flex; align-items: center; gap: 6px;
   height: 34px; padding: 0 12px; border-radius: 12px;
@@ -493,16 +521,16 @@ img { display: block; -webkit-user-drag: none; }
 .cell .x.red::before, .cell .x.red::after { height: 2.6px; background: #d05a45; }
 .cell .x.red { filter: drop-shadow(0 1px 2px rgba(208, 90, 69, 0.22)); }
 
-/* 已解决的色块：其余格子变成温泉水面并锁定。
-   底是 tile-onsen-water.png（256×256 无缝贴图）。贴图按 2×2 格铺一张，
-   每格只显示四分之一，靠行列奇偶错开 background-position，
-   这样整片水面是连续的一张纹理，而不是每格盖一个相同的印章。
-   行列错位由 paintCell 内联写入。 */
+/* 已解完的区块：
+   1) 动物自己那一格 —— 铺 tile-onsen-water.png，看起来是泡在水里；
+   2) 同区块其余格子 —— 保留原本的区块颜色，只盖一个很淡的 × 并上锁。
+      早期做法是把整块都换成蓝绿水面，结果丢掉了色块辨识度，
+      相邻的蓝/绿区块会混在一起反而更难做题。 */
 .cell.water {
   pointer-events: none;
   background-color: #cfe5e3;
   background-image: url("../public/assets/theme/tile-onsen-water.png");
-  background-size: 200% 200%;
+  background-size: 100% 100%;
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
@@ -512,13 +540,15 @@ img { display: block; -webkit-user-drag: none; }
   background: radial-gradient(circle, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 70%);
   filter: blur(4px);
   animation: steam 5.6s ease-in-out infinite;
-  animation-delay: var(--steam-delay, 0s);
 }
 @keyframes steam {
   0% { opacity: 0; transform: translate(-50%, 8px) scale(0.7); }
   35% { opacity: 0.5; }
   100% { opacity: 0; transform: translate(-50%, -20px) scale(1.3); }
 }
+/* 已解区块里剩下的格子：极淡的 ×，示意“这格不用管了”，不抢颜色 */
+.cell .x.done { width: 26%; height: 26%; opacity: 0.26; }
+.cell .x.done::before, .cell .x.done::after { height: 2px; }
 .cell.locked { pointer-events: none; }
 
 

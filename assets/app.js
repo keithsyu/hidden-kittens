@@ -128,6 +128,10 @@ function screenHome() {
       <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
       <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
       <div class="spacer"></div>
+      <div class="home-foot">
+        <button class="milk" data-act="milk"><img class="milk-icon" src="${ART}icon-milk.png" alt="" />喝牛奶<i>+${MILK_GAIN}⚡</i></button>
+        <div class="meta">已通关 ${S.countCleared()} / ${LEVELS.length}</div>
+      </div>
       ${
         run
           ? `<button class="btn resume" data-act="resume">
@@ -140,10 +144,6 @@ function screenHome() {
       <div class="row2">
         <button class="mini" data-act="skins"><img src="${ART}btn-skin-shop.png" alt="" />皮肤衣柜</button>
         <button class="mini" data-act="levels">选 关</button>
-      </div>
-      <div class="home-foot">
-        <button class="milk" data-act="milk"><img class="milk-icon" src="${ART}icon-milk.png" alt="" />喝牛奶<i>+${MILK_GAIN}⚡</i></button>
-        <div class="meta">已通关 ${S.countCleared()} / ${LEVELS.length}</div>
       </div>
     </div>`;
   bindArtFallback(app);
@@ -342,26 +342,20 @@ function paintCell(i) {
   const el = cellAt(i);
   if (!el || !game) return;
   const b = game.board;
-  const wet = b.isWater(i) && !b.isRed(i);
-  el.classList.toggle("water", wet);
-  el.classList.toggle("locked", b.isLocked(i) && !b.cats.has(i));
+  const isCat = b.cats.has(i);
 
-  // 水面贴图跨格连续：贴图 2×2 格一张，按行列奇偶错开取景位置，
-  // 再给热气一个错开的动画相位，免得整片水一起冒泡。
-  if (wet) {
-    const c = i % b.n;
-    const r = Math.floor(i / b.n);
-    el.style.backgroundPosition = `${c % 2 ? 100 : 0}% ${r % 2 ? 100 : 0}%`;
-    el.style.setProperty("--steam-delay", `${-(((r * 3 + c) % 7) * 0.8).toFixed(1)}s`);
-  } else {
-    el.style.backgroundPosition = "";
-    el.style.removeProperty("--steam-delay");
-  }
+  // 只有动物自己那一格泡在温泉里。同区块其余格子保留原本的区块颜色，
+  // 不然整块都变蓝绿会丢掉色块识别度，反而更难推理。
+  el.classList.toggle("water", isCat);
+  el.classList.toggle("locked", b.isLocked(i) && !isCat);
 
-  if (b.cats.has(i)) {
+  if (isCat) {
     el.innerHTML = `<img class="piece" src="${ART}${skinFile()}" alt="" />`;
   } else if (b.isRed(i)) {
     el.innerHTML = `<span class="x red"></span>`;
+  } else if (b.isWater(i)) {
+    // 该区块已解完：格子留原色，只盖一个很淡的 × 表示别再点了
+    el.innerHTML = `<span class="x done"></span>`;
   } else if (b.drafts.has(i)) {
     el.innerHTML = `<img class="draft dot" src="${ART}draft-dot.png" alt="" />`;
   } else if (b.towels.has(i)) {
@@ -484,7 +478,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove("on"), 1500);
 }
 
-/** 正式落子：对了整块变温泉，错了红叉扣心 */
+/** 正式落子：对了这一格泡进温泉、同色块其余格子锁住，错了红叉扣心 */
 function placeAt(i) {
   if (!game || game.board.done) return;
   const b = game.board;
@@ -498,7 +492,7 @@ function placeAt(i) {
     paintAll();
     if (!game.tutorial) persistRun();
     if (res.solved) win();
-    else toast("这一池满员，整块变温泉啦");
+    else toast("这一池泡上啦，剩下的格子先锁住");
     return;
   }
 
@@ -657,7 +651,7 @@ function doHint() {
     if (!game.tutorial) persistRun();
     showHint(
       "这一格可以确定",
-      `<p>把已经泡上的${animal()}排除掉，这一格<b>只剩它</b>能泡。</p><p>放上去之后，这块温泉池会自动变成温泉水面。</p>`
+      `<p>把已经泡上的${animal()}排除掉，这一格<b>只剩它</b>能泡。</p><p>放上去之后，这个颜色剩下的格子会自动锁住，不用再管。</p>`
     );
     if (res.solved) win();
   } else {
@@ -682,7 +676,7 @@ function doReveal() {
     "标出一只",
     `<p>这一只是对的：<em>第 ${Math.floor(i / game.level.size) + 1} 行，第 ${
       (i % game.level.size) + 1
-    } 列</em>。整块温泉池已经跟着变水面了。</p>`
+    } 列</em>。这个颜色剩下的格子已经跟着锁住了。</p>`
   );
   if (res.solved) win();
 }
@@ -1196,7 +1190,7 @@ app.addEventListener("click", async (e) => {
   } else if (act === "rules") {
     showHint(
       "怎么泡？",
-      `<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只${animal()}。${animal()}怕挤，<b>八向</b>相邻都不行。</p><p>放对了整块池子会变成温泉；放错了会打红叉并扣 1 颗心。拿不准就点「假设」先做草稿。</p>`
+      `<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只${animal()}。${animal()}怕挤，<b>八向</b>相邻都不行。</p><p>放对了这一格会泡进温泉、同色块剩下的格子自动锁住；放错了会打红叉并扣 1 颗心。拿不准就点「假设」先做草稿。</p>`
     );
   } else if (act === "close-hint") {
     closeHint();
