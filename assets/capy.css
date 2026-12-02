@@ -76,6 +76,8 @@ img { display: block; -webkit-user-drag: none; }
 }
 .brand { font-size: 11px; letter-spacing: 0.34em; color: #b99b78; font-weight: 700; }
 .hero { width: 100%; max-height: 40vh; object-fit: contain; margin-top: 4px; }
+/* 某张皮肤大图缺失时：用该皮肤的棋子图放大顶上，不回退成默认水豚 */
+.hero.pieceart { width: 54%; max-width: 232px; max-height: 26vh; margin: 4vh auto 0; }
 .home h1 { font-size: 30px; font-weight: 900; letter-spacing: 0.1em; margin-top: 2px; }
 .home h1 span { color: #e8955b; }
 .desc { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; margin-top: 8px; }
@@ -171,25 +173,46 @@ img { display: block; -webkit-user-drag: none; }
 .notice .rule-line em { font-style: normal; color: #c07a3f; font-weight: 800; }
 .notice .status { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted-2); letter-spacing: 0.04em; }
 .board-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 16px 8px; }
-.board { position: relative; border-radius: 10px; }
-.grid {
-  display: grid; gap: 0; border-radius: 10px; overflow: hidden;
-  /* 外框和区界同一条深棕线：只留一层，不叠白边 */
-  box-shadow: 0 0 0 2.5px var(--ink);
+/* 奶油白圆角大底座：没有网格线也没有区界，只靠色块 + 缝隙分区 */
+.board {
+  position: relative;
+  padding: var(--pad, 10px);
+  border-radius: 18px;
+  background: #fffbf2;
+  border: 1px solid #e8d6bc;
+  box-shadow: 0 14px 30px -20px rgba(120, 90, 55, 0.42), 0 2px 6px -4px rgba(120, 90, 55, 0.16);
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.grid {
+  display: grid; gap: var(--gap, 5px);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .cell {
   position: relative; display: flex; align-items: center; justify-content: center;
   width: var(--cell); height: var(--cell); touch-action: none;
-  /* 同色区内部：极浅 1px 细线，只负责标出格子位置 */
-  background-image:
-    linear-gradient(to right, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.12) calc(100% - 1px)),
-    linear-gradient(to bottom, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.12) calc(100% - 1px));
-  background-repeat: no-repeat;
+  border-radius: var(--tile-radius, 8px);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+/* 只在真正有鼠标的设备上做悬停浮起，触屏不做，避免点完还停在被放大的状态 */
+@media (hover: hover) and (pointer: fine) {
+  .cell:hover {
+    transform: scale(1.06);
+    box-shadow: 0 6px 14px -6px rgba(74, 59, 50, 0.38);
+    z-index: 3;
+  }
 }
 .cell .piece { width: 88%; height: 88%; object-fit: contain; animation: pop 0.18s ease; }
 @keyframes pop { from { transform: scale(0.72); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
-.cell .draft { width: 56%; height: 56%; opacity: 0.78; }
+/* 假设标记：整体半透明，和正式落子/正式叉号拉开层级 */
+.cell .draft { width: 58%; height: 58%; opacity: 0.68; }
+.cell .draft.towel { width: 66%; height: 66%; opacity: 0.74; }
+.cell .towel-fallback {
+  width: 36%; height: 36%; border-radius: 50%; background: rgba(74, 59, 50, 0.32);
+}
 .cell .x { position: relative; width: 34%; height: 34%; opacity: 0.42; }
 .cell .x::before, .cell .x::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: 100%; height: 2px;
@@ -204,7 +227,6 @@ img { display: block; -webkit-user-drag: none; }
   50% { transform: translateX(4px); }
   75% { transform: translateX(-2px); }
 }
-.lines { position: absolute; inset: 0; pointer-events: none; }
 .toast {
   position: absolute; left: 50%; bottom: calc(var(--dock) + 14px); transform: translateX(-50%);
   background: rgba(74, 59, 50, 0.92); color: #fff8ee; font-size: 12px; letter-spacing: 0.04em;
@@ -270,6 +292,7 @@ img { display: block; -webkit-user-drag: none; }
   text-align: center;
 }
 .card img.art { width: 100%; max-width: 288px; }
+.card img.art.pieceart { width: 132px; max-width: 42%; margin: 2px auto 0; }
 .card h3 { font-size: 14px; letter-spacing: 0.06em; margin-top: 10px; font-weight: 800; }
 .card p { font-size: 11.5px; color: var(--muted); margin-top: 7px; line-height: 1.6; }
 .card .cta {
@@ -326,8 +349,6 @@ img { display: block; -webkit-user-drag: none; }
 .cell.lit { position: relative; z-index: 31; opacity: 1 !important; }
 /* 高亮格不再各画一圈，改由 .tut-outline 沿整块外沿走一条细线 */
 .tut-outline { position: absolute; inset: 0; pointer-events: none; z-index: 33; }
-/* 教程压暗棋盘时，深棕区线也跟着退到后面，免得暗区还剩黑线 */
-.board.tut-on [data-lines] { opacity: 0.3; }
 .grid.tut .cell { opacity: 0.5; }
 .dock button.lit { z-index: 31; box-shadow: 0 0 0 2px rgba(233, 165, 92, 0.9), 0 0 0 5px rgba(233, 165, 92, 0.12); }
 .tut-card {

@@ -17,11 +17,28 @@ let toastTimer = 0;
 let tutPending = false;
 
 const pad = (n) => String(n).padStart(3, "0");
-const skinFile = () => (S.SKINS.find((s) => s.id === S.get().skin) || S.SKINS[0]).file;
+const skin = () => S.SKINS.find((s) => s.id === S.get().skin) || S.SKINS[0];
+const skinFile = () => skin().file;
+// 皮肤大图：文件存在就用它；万一缺图，onerror 换成该皮肤的棋子图放大顶上
+const artImg = (file, cls) => `<img class="${cls}" src="${ART}${file}" data-fb="${skinFile()}" alt="" />`;
 const fmt = (ms) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
+
+/** 给带 data-fb 的图挂兜底：缺图就换成本皮肤的棋子图，绝不回退默认水豚 */
+function bindArtFallback(scope) {
+  scope.querySelectorAll("img[data-fb]").forEach((img) => {
+    const swap = () => {
+      if (img.dataset.broken) return;
+      img.dataset.broken = "1";
+      img.src = `${ART}${img.dataset.fb}`;
+      img.classList.add("pieceart");
+    };
+    img.addEventListener("error", swap);
+    if (img.complete && img.naturalWidth === 0) swap();
+  });
+}
 
 /* ------------------------------ 首页 ------------------------------ */
 function screenHome() {
@@ -31,7 +48,7 @@ function screenHome() {
   app.innerHTML = `
     <div class="screen home">
       <div class="brand">CAPYBARA ONSEN</div>
-      <img class="hero" src="${ART}home-hero.png" alt="水豚泡汤" />
+      ${artImg(skin().home, "hero")}
       <h1>水豚<span>泡汤</span></h1>
       <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
       <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
@@ -43,6 +60,13 @@ function screenHome() {
       </div>
       <div class="meta">已通关 ${done} / 100 · 金币 ${S.get().coins}</div>
     </div>`;
+  bindArtFallback(app);
+}
+
+/** 换肤后首页大图要立刻跟着换，不用等下一次路由 */
+function refreshHome() {
+  const hash = location.hash.replace(/^#/, "") || "/home";
+  if (hash === "/home") screenHome();
 }
 
 /* ------------------------------ 选关 ------------------------------ */
@@ -91,6 +115,7 @@ function screenPlay(id, { tutorial = false } = {}) {
     cats: new Set(),
     marks: new Set(),
     drafts: new Set(),
+    towels: new Set(),
     hearts: 3,
     hypo: false,
     done: false,
@@ -113,7 +138,6 @@ function screenPlay(id, { tutorial = false } = {}) {
       <div class="board-wrap">
         <div class="board">
           <div class="grid" data-grid></div>
-          <svg class="lines" data-lines></svg>
         </div>
       </div>
       <div class="dock">
@@ -147,36 +171,28 @@ function buildBoard() {
 
 function layoutBoard() {
   if (!game) return;
-  const { level } = game;
-  const n = level.size;
+  const n = game.level.size;
   const wrap = app.querySelector(".board-wrap");
   const board = app.querySelector(".board");
   if (!wrap || !board) return;
-  const w = wrap.clientWidth - 32;
-  const h = wrap.clientHeight - 12;
+  // 底座内边距 10px、1px 描边（两侧共 2px）、格子间隙 5px（大盘收 4px）
+  const pad = 10;
+  const rim = 2;
+  const gap = n >= 9 ? 4 : 5;
+  const availW = wrap.clientWidth - 32;
+  const availH = wrap.clientHeight - 12;
+  const inner = Math.min(availW, availH) - 2 * pad - rim - (n - 1) * gap;
   // 关键：格子尺寸只由棋盘可用区域决定，提示卡开合、标记多少都不会改动它。
-  const cell = Math.max(24, Math.min(Math.floor(w / n), Math.floor(h / n)));
+  const cell = Math.max(18, Math.floor(inner / n));
+  const size = cell * n + (n - 1) * gap + 2 * pad + rim;
   board.style.setProperty("--cell", `${cell}px`);
-  board.style.width = `${cell * n}px`;
-  board.style.height = `${cell * n}px`;
-
-  const paths = [];
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      const i = r * n + c;
-      const x = c * cell, y = r * cell;
-      if (c + 1 < n && level.regions[i] !== level.regions[i + 1]) paths.push(`M${x + cell} ${y}V${y + cell}`);
-      if (r + 1 < n && level.regions[i] !== level.regions[i + n]) paths.push(`M${x} ${y + cell}H${x + cell}`);
-    }
-  }
-  const size = cell * n;
-  const svg = app.querySelector("[data-lines]");
-  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
-  svg.setAttribute("width", size);
-  svg.setAttribute("height", size);
-  // 区界只留一层深棕线：和外框同色同宽，转角用 round 接圆
-  svg.innerHTML = `<path d="${paths.join("")}" fill="none" stroke="#4A3B32" stroke-width="2.5"
-    stroke-linecap="round" stroke-linejoin="round"/>`;
+  board.style.setProperty("--gap", `${gap}px`);
+  board.style.setProperty("--pad", `${pad}px`);
+  board.style.setProperty("--tile-radius", `${Math.min(8, Math.round(cell * 0.16))}px`);
+  board.style.width = `${size}px`;
+  board.style.height = `${size}px`;
+  const grid = app.querySelector("[data-grid]");
+  if (grid) grid.style.gridTemplateColumns = `repeat(${n}, var(--cell))`;
 }
 
 function cellAt(i) {
@@ -188,8 +204,19 @@ function paintCell(i) {
   const el = cellAt(i);
   if (!el) return;
   if (game.cats.has(i)) el.innerHTML = `<img class="piece" src="${ART}${skinFile()}" alt="" />`;
-  else if (game.drafts.has(i)) el.innerHTML = `<img class="draft" src="${ART}draft-dot.png" alt="" />`;
-  else if (game.marks.has(i)) el.innerHTML = `<span class="x"></span>`;
+  else if (game.drafts.has(i)) el.innerHTML = `<img class="draft dot" src="${ART}draft-dot.png" alt="" />`;
+  else if (game.towels.has(i)) {
+    el.innerHTML = `<img class="draft towel" src="${ART}mark-towel.png" alt="" />`;
+    // 毛巾素材还没放进来时，用实心圆圈占位，不留空
+    const img = el.querySelector("img");
+    const fallback = () => {
+      if (!img.isConnected) return;
+      img.remove();
+      el.innerHTML = `<span class="towel-fallback"></span>`;
+    };
+    img.addEventListener("error", fallback);
+    if (img.complete && img.naturalWidth === 0) fallback();
+  } else if (game.marks.has(i)) el.innerHTML = `<span class="x"></span>`;
   else el.innerHTML = "";
 }
 
@@ -211,7 +238,7 @@ function paintAll() {
   const notice = app.querySelector(".rule-line");
   if (notice) {
     notice.innerHTML = game.hypo
-      ? `假设模式：点格子放<em>草稿</em>，不判对错、不扣爱心`
+      ? `点一下<em>虚线圆</em>，点两下<em>毛巾</em>，点三下<em>清空</em>`
       : `每行 · 每列 · 每块，只留 <b>1 只</b> 水豚`;
   }
 }
@@ -229,16 +256,24 @@ function toast(msg) {
 function toggleMark(i) {
   if (game.cats.has(i)) return;
   game.drafts.delete(i);
+  game.towels.delete(i);
   if (game.marks.has(i)) game.marks.delete(i);
   else game.marks.add(i);
   paintCell(i);
 }
 
-function toggleDraft(i) {
+/** 假设模式：同格子按「虚线圆 → 毛巾 → 清空」循环，连点两下自然就是毛巾 */
+function cycleDraft(i) {
   if (game.cats.has(i)) return;
   game.marks.delete(i);
-  if (game.drafts.has(i)) game.drafts.delete(i);
-  else game.drafts.add(i);
+  if (game.drafts.has(i)) {
+    game.drafts.delete(i);
+    game.towels.add(i);
+  } else if (game.towels.has(i)) {
+    game.towels.delete(i);
+  } else {
+    game.drafts.add(i);
+  }
   paintCell(i);
 }
 
@@ -252,6 +287,7 @@ function placeCat(i) {
   }
   game.marks.delete(i);
   game.drafts.delete(i);
+  game.towels.delete(i);
   const why = E.conflictOf(game.level, game.cats, i);
   if (why) {
     game.hearts -= 1;
@@ -281,7 +317,7 @@ function placeCat(i) {
 function tap(i) {
   if (!game || game.done) return;
   if (game.hypo) {
-    toggleDraft(i);
+    cycleDraft(i);
     return;
   }
   toggleMark(i);
@@ -312,13 +348,16 @@ function bindBoard() {
     if (i !== drag.start) drag.moved = true;
     if (!drag.moved) return;
     if (game.hypo) {
+      // 滑动只铺虚线圆，不做三态循环，免得一路滑过去把标记擦掉
       if (!game.drafts.has(i) && !game.cats.has(i)) {
         game.marks.delete(i);
+        game.towels.delete(i);
         game.drafts.add(i);
         paintCell(i);
       }
     } else if (!game.marks.has(i) && !game.cats.has(i)) {
       game.drafts.delete(i);
+      game.towels.delete(i);
       game.marks.add(i);
       paintCell(i);
     }
@@ -359,6 +398,8 @@ function doHint() {
   if (d.cat) {
     game.cats.add(d.cell);
     game.marks.delete(d.cell);
+    game.drafts.delete(d.cell);
+    game.towels.delete(d.cell);
     paintCell(d.cell);
     paintAll();
     showHint(
@@ -369,6 +410,7 @@ function doHint() {
   } else {
     game.marks.add(d.cell);
     game.drafts.delete(d.cell);
+    game.towels.delete(d.cell);
     paintCell(d.cell);
     showHint("先划掉这一格", `<p>${E.explain(game.level, game.cats, d.cell)}</p>`);
   }
@@ -379,6 +421,7 @@ function doReveal() {
   if (i < 0) return;
   game.marks.delete(i);
   game.drafts.delete(i);
+  game.towels.delete(i);
   game.cats.add(i);
   paintCell(i);
   paintAll();
@@ -422,6 +465,7 @@ function modal(html, opts = {}) {
     });
   }
   app.appendChild(el);
+  bindArtFallback(el);
   return el;
 }
 
@@ -442,7 +486,7 @@ function askAd(scene, text, onOk) {
 
 function showRevive() {
   const el = modal(
-    `<img class="art" src="${ART}modal-revive.png" alt="" />
+    `${artImg(skin().revive, "art")}
      <h3>水豚被挤出池子啦</h3>
      <p>爱心用完了，不过汤还热着。<br>看一小段广告就能满血继续这一关。</p>
      <button class="cta" data-act="revive">看广告 · 满血复活</button>
@@ -475,7 +519,7 @@ function win() {
   const isLast = idx >= LEVELS.length - 1;
   const next = LEVELS[Math.min(idx + 1, LEVELS.length - 1)].id;
   const el = modal(
-    `<img class="art" src="${ART}modal-victory.png" alt="" />
+    `${artImg(skin().win, "art")}
      <h3>泡汤完成！</h3>
      <p>${game.level.name} · 用时 ${fmt(Date.now() - game.t0)}${fresh ? " · 金币 +20" : ""}</p>
      <button class="cta" data-act="next">${isLast ? "回到选关" : "下一关"}</button>
@@ -544,6 +588,7 @@ function openSkins() {
     const buy = e.target.closest('[data-act="buy-skin"]');
     if (wear) {
       S.setSkin(wear.dataset.skin);
+      refreshHome();
       openSkins();
     } else if (ad) {
       const id = ad.dataset.skin;
@@ -551,6 +596,7 @@ function openSkins() {
       triggerRewardedAd("skin", () => {
         S.unlock(id);
         S.setSkin(id);
+        refreshHome();
         openSkins();
         toast("换装成功，去棋盘上看看");
       });
@@ -560,6 +606,7 @@ function openSkins() {
       if (S.spendCoins(sk.price)) {
         S.unlock(id);
         S.setSkin(id);
+        refreshHome();
         openSkins();
       } else {
         toast("金币不够，通关或看广告都能攒");
@@ -591,7 +638,7 @@ function tutorialCells(step) {
   return [];
 }
 
-// 沿高亮格的外沿画一条细线：相邻格不各框一圈，整块看起来是一体的
+// 沿高亮格的外沿画一条细线：跨过格子缝隙连起来，整块看起来是一体的
 function paintOutline(cells) {
   const board = app.querySelector(".board");
   if (!board) return;
@@ -601,10 +648,14 @@ function paintOutline(cells) {
     return;
   }
   const n = game.level.size;
-  const cell =
-    Number(getComputedStyle(board).getPropertyValue("--cell").replace("px", "")) || 0;
+  const cs = getComputedStyle(board);
+  const cell = parseFloat(cs.getPropertyValue("--cell")) || 0;
+  const gap = parseFloat(cs.getPropertyValue("--gap")) || 0;
+  const pad = parseFloat(cs.getPropertyValue("--pad")) || 0;
   if (!cell) return;
-  const size = cell * n;
+  const stride = cell + gap;
+  const o = 2; // 轮廓外扩 2px，落在缝隙里，不压住圆角小方块
+  const size = board.clientWidth;
   let svg = old;
   if (!svg) {
     svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -620,12 +671,18 @@ function paintOutline(cells) {
   for (const i of cells) {
     const r = Math.floor(i / n);
     const c = i % n;
-    if (!at(r - 1, c)) d.push(`M${c * cell} ${r * cell}h${cell}`);
-    if (!at(r + 1, c)) d.push(`M${c * cell} ${(r + 1) * cell}h${cell}`);
-    if (!at(r, c - 1)) d.push(`M${c * cell} ${r * cell}v${cell}`);
-    if (!at(r, c + 1)) d.push(`M${(c + 1) * cell} ${r * cell}v${cell}`);
+    const x = pad + c * stride;
+    const y = pad + r * stride;
+    const x0 = x - o - (at(r, c - 1) ? gap : 0);
+    const x1 = x + cell + o + (at(r, c + 1) ? gap : 0);
+    const y0 = y - o - (at(r - 1, c) ? gap : 0);
+    const y1 = y + cell + o + (at(r + 1, c) ? gap : 0);
+    if (!at(r - 1, c)) d.push(`M${x0} ${y - o}H${x1}`);
+    if (!at(r + 1, c)) d.push(`M${x0} ${y + cell + o}H${x1}`);
+    if (!at(r, c - 1)) d.push(`M${x - o} ${y0}V${y1}`);
+    if (!at(r, c + 1)) d.push(`M${x + cell + o} ${y0}V${y1}`);
   }
-  svg.innerHTML = `<path d="${d.join("")}" fill="none" stroke="rgba(226, 148, 72, 0.92)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  svg.innerHTML = `<path d="${d.join("")}" fill="none" stroke="rgba(226, 148, 72, 0.92)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
 function renderTutorial() {
@@ -634,8 +691,6 @@ function renderTutorial() {
   if (!grid || !tut) return;
   const cells = tutorialCells(tut.step);
   grid.classList.add("tut");
-  const board = app.querySelector(".board");
-  if (board) board.classList.add("tut-on");
   [...grid.children].forEach((c) => c.classList.remove("lit"));
   cells.forEach((i) => grid.children[i] && grid.children[i].classList.add("lit"));
   paintOutline(cells);
@@ -645,7 +700,7 @@ function renderTutorial() {
   const copy = {
     1: ["每行每列每池，只泡 1 只水豚。", "先看这一行，再看这块同色温泉池。"],
     2: ["水豚怕挤，上下左右斜角都不能挨着。", "按住格子滑一下，可以连续划叉。"],
-    3: ["拿不准就点假设，草稿不扣爱心。", "试错了随时清除，双击才算正式落子。"],
+    3: ["拿不准就点假设，草稿不扣爱心。", "一点虚线圈，两点毛巾，第三下清空。"],
   }[tut.step];
 
   const card = document.createElement("div");
@@ -665,8 +720,6 @@ function nextTutorial() {
   }
   const grid = app.querySelector("[data-grid]");
   if (grid) grid.classList.remove("tut");
-  const board = app.querySelector(".board");
-  if (board) board.classList.remove("tut-on");
   paintOutline([]);
   app.querySelectorAll(".cell.lit").forEach((c) => c.classList.remove("lit"));
   const hypo = app.querySelector('[data-act="hypo"]');
@@ -716,6 +769,7 @@ app.addEventListener("click", (e) => {
     if (!game) return;
     game.marks.clear();
     game.drafts.clear();
+    game.towels.clear();
     paintAll();
     toast("标记都清干净了");
   } else if (act === "hint") {
@@ -726,7 +780,7 @@ app.addEventListener("click", (e) => {
     if (!game || game.done) return;
     game.hypo = !game.hypo;
     paintAll();
-    toast(game.hypo ? "假设模式：只做草稿，不判对错" : "回到正式模式，双击落子");
+    toast(game.hypo ? "假设模式：虚线圆 → 毛巾 → 清空" : "回到正式模式，双击落子");
   } else if (act === "rules") {
     showHint(
       "怎么泡？",
