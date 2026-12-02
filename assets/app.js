@@ -270,17 +270,27 @@ function layoutBoard() {
   const wrap = app.querySelector(".board-wrap");
   const board = app.querySelector(".board");
   if (!wrap || !board) return;
-  // 底座内边距 8px、1px 描边（两侧共 2px）、格子间隙 3px
-  const padSize = 8;
+  // 底座内边距 / 缝隙默认 8px / 3px（1px 描边两侧共 2px）。
+  // 10×10 这种大盘在小屏上被宽度卡死，这时才收紧内边距和缝隙换更大的格子；
+  // 收紧换不来更大格子时保持默认，所以大屏和小盘的观感都不变。
   const rim = 2;
-  const gap = 3;
   const availW = wrap.clientWidth - 32;
   const availH = wrap.clientHeight - 12;
-  const inner = Math.min(availW, availH) - 2 * padSize - rim - (n - 1) * gap;
-  // 关键：格子尺寸只由棋盘可用区域决定，提示卡开合、标记多少都不会改动它。
+  const avail = Math.min(availW, availH);
   // 10×10 封顶 30px，再大就挤到底栏了。
   const cap = n >= 10 ? 30 : 999;
-  const cell = Math.max(18, Math.min(cap, Math.floor(inner / n)));
+  const fits = n >= 9
+    ? [[8, 3], [6, 2], [4, 2]]
+    : [[8, 3]];
+  let padSize = 8;
+  let gap = 3;
+  let cell = 18;
+  for (const [p, g] of fits) {
+    const inner = avail - 2 * p - rim - (n - 1) * g;
+    const c = Math.max(18, Math.min(cap, Math.floor(inner / n)));
+    // 格子更大才换；一样大就留用更宽松的那套（先出现的优先）
+    if (c > cell) { padSize = p; gap = g; cell = c; }
+  }
   const size = cell * n + (n - 1) * gap + 2 * padSize + rim;
   board.style.setProperty("--cell", `${cell}px`);
   board.style.setProperty("--gap", `${gap}px`);
@@ -778,7 +788,7 @@ function showRevive() {
   if (!game) return;
   const el = modal(
     `${artImg(skin().revive, "art")}
-     <h3>水豚被挤出池子啦</h3>
+     <h3>被挤出水池啦</h3>
      <p>爱心用完了，不过汤还热着。<br>看一小段广告或花金币，都能满血继续这一关。</p>
      <button class="cta" data-act="r-ad">看广告 · 满血复活</button>
      <div class="sub-actions">
