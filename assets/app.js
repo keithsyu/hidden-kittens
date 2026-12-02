@@ -174,10 +174,11 @@ function layoutBoard() {
   svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
   svg.setAttribute("width", size);
   svg.setAttribute("height", size);
-  svg.innerHTML = `<path d="${paths.join("")}" fill="none" stroke="#FFFBF2" stroke-width="${Math.max(
-    4,
-    Math.round(cell * 0.09)
-  )}" stroke-linecap="round"/>`;
+  // 区界两层：先铺一条米白粗缝保留呼吸感，再压一条 2.5px 深棕线做分界
+  const seam = Math.max(5, Math.round(cell * 0.1));
+  const d = paths.join("");
+  svg.innerHTML = `<path d="${d}" fill="none" stroke="#FFFBF2" stroke-width="${seam}" stroke-linecap="round"/>
+    <path d="${d}" fill="none" stroke="#4A3B32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
 function cellAt(i) {
@@ -635,6 +636,8 @@ function renderTutorial() {
   if (!grid || !tut) return;
   const cells = tutorialCells(tut.step);
   grid.classList.add("tut");
+  const board = app.querySelector(".board");
+  if (board) board.classList.add("tut-on");
   [...grid.children].forEach((c) => c.classList.remove("lit"));
   cells.forEach((i) => grid.children[i] && grid.children[i].classList.add("lit"));
   paintOutline(cells);
@@ -664,6 +667,8 @@ function nextTutorial() {
   }
   const grid = app.querySelector("[data-grid]");
   if (grid) grid.classList.remove("tut");
+  const board = app.querySelector(".board");
+  if (board) board.classList.remove("tut-on");
   paintOutline([]);
   app.querySelectorAll(".cell.lit").forEach((c) => c.classList.remove("lit"));
   const hypo = app.querySelector('[data-act="hypo"]');

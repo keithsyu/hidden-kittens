@@ -164,10 +164,11 @@ img { display: block; -webkit-user-drag: none; }
 .cell {
   position: relative; display: flex; align-items: center; justify-content: center;
   width: var(--cell); height: var(--cell); touch-action: none;
-  /* 每格右侧/下方各 1px 细白线：格子有网格感，又不会抢区域粗缝 */
+  /* 同色区内：1px 深棕细线（右侧/下方各一条），让每格都数得清 */
+  border-radius: 2px;
   background-image:
-    linear-gradient(to right, rgba(255, 251, 242, 0) calc(100% - 1px), rgba(255, 251, 242, 0.9) calc(100% - 1px)),
-    linear-gradient(to bottom, rgba(255, 251, 242, 0) calc(100% - 1px), rgba(255, 251, 242, 0.9) calc(100% - 1px));
+    linear-gradient(to right, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.24) calc(100% - 1px)),
+    linear-gradient(to bottom, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.24) calc(100% - 1px));
   background-repeat: no-repeat;
 }
 .cell .piece { width: 88%; height: 88%; object-fit: contain; animation: pop 0.18s ease; }
@@ -309,6 +310,8 @@ img { display: block; -webkit-user-drag: none; }
 .cell.lit { position: relative; z-index: 31; opacity: 1 !important; }
 /* 高亮格不再各画一圈，改由 .tut-outline 沿整块外沿走一条细线 */
 .tut-outline { position: absolute; inset: 0; pointer-events: none; z-index: 33; }
+/* 教程压暗棋盘时，深棕区线也跟着退到后面，免得暗区还剩黑线 */
+.board.tut-on [data-lines] { opacity: 0.3; }
 .grid.tut .cell { opacity: 0.5; }
 .dock button.lit { z-index: 31; box-shadow: 0 0 0 2px rgba(233, 165, 92, 0.9), 0 0 0 5px rgba(233, 165, 92, 0.12); }
 .tut-card {
