@@ -141,6 +141,16 @@ img { display: block; -webkit-user-drag: none; }
   .hero-sheet, .hero-sheet::after { animation: none; }
   .hero-sheet::after { opacity: 0.3; }
 }
+/* 矮屏（≤720 高）主图收一档，否则按钮会被挤出屏幕。
+   旧版是靠 flex 把按钮压扁来“塞下”，320×568 下按钮只剩 21px 高。 */
+@media (max-height: 720px) {
+  .hero-sheet { width: min(70vw, 260px); }
+}
+@media (max-height: 620px) {
+  .hero-sheet { width: min(62vw, 210px); }
+  .home h1 { font-size: 26px; }
+  .desc { margin-top: 6px; }
+}
 .home h1 { font-size: 30px; font-weight: 900; letter-spacing: 0.1em; margin-top: 2px; }
 .home h1 span { color: #e8955b; }
 .desc { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; margin-top: 8px; }
@@ -148,6 +158,7 @@ img { display: block; -webkit-user-drag: none; }
 .home .spacer { flex: 1; min-height: 6px; }
 .btn {
   width: 100%;
+  flex: none;          /* 小屏也不许被压扁 */
   height: 54px;
   border-radius: var(--radius);
   background: var(--accent);
@@ -163,9 +174,9 @@ img { display: block; -webkit-user-drag: none; }
 }
 .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
 .btn.ghost { background: var(--chip); color: #b08052; box-shadow: 0 4px 0 var(--chip-line); }
-.row2 { display: flex; gap: 10px; width: 100%; margin-top: 12px; }
+.row2 { display: flex; gap: 10px; width: 100%; margin-top: 12px; flex: none; }
 .mini {
-  flex: 1;
+  flex: 1 0 auto;
   height: 50px;
   border-radius: 16px;
   background: var(--chip);
@@ -461,7 +472,8 @@ img { display: block; -webkit-user-drag: none; }
 .chip.ad { color: #c07a3f; background: #fdeee0; border-color: #f0d3b4; }
 .chip.sm { height: 26px; padding: 0 8px; font-size: 11px; margin-left: auto; }
 .head .sub { margin-left: 8px; }
-.home-foot { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+/* 喝牛奶 + 通关进度：挪到“继续闯关”上方，别压在屏幕最底被浏览器条挡住 */
+.home-foot { width: 100%; flex: none; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .milk {
   display: inline-flex; align-items: center; gap: 6px;
   height: 34px; padding: 0 12px; border-radius: 12px;
