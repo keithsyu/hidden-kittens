@@ -139,7 +139,7 @@ function buildBoard() {
   grid.innerHTML = level.regions
     .map(
       (g, i) =>
-        `<div class="cell" data-i="${i}" style="background:${colors.get(g)}"></div>`
+        `<div class="cell" data-i="${i}" style="background-color:${colors.get(g)}"></div>`
     )
     .join("");
   grid.style.gridTemplateColumns = `repeat(${n}, var(--cell))`;
@@ -175,8 +175,8 @@ function layoutBoard() {
   svg.setAttribute("width", size);
   svg.setAttribute("height", size);
   svg.innerHTML = `<path d="${paths.join("")}" fill="none" stroke="#FFFBF2" stroke-width="${Math.max(
-    3,
-    Math.round(cell * 0.075)
+    4,
+    Math.round(cell * 0.09)
   )}" stroke-linecap="round"/>`;
 }
 
@@ -592,6 +592,43 @@ function tutorialCells(step) {
   return [];
 }
 
+// 沿高亮格的外沿画一条细线：相邻格不各框一圈，整块看起来是一体的
+function paintOutline(cells) {
+  const board = app.querySelector(".board");
+  if (!board) return;
+  const old = board.querySelector(".tut-outline");
+  if (!cells.length) {
+    if (old) old.remove();
+    return;
+  }
+  const n = game.level.size;
+  const cell =
+    Number(getComputedStyle(board).getPropertyValue("--cell").replace("px", "")) || 0;
+  if (!cell) return;
+  const size = cell * n;
+  let svg = old;
+  if (!svg) {
+    svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "tut-outline");
+    board.appendChild(svg);
+  }
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  const on = new Set(cells);
+  const at = (r, c) => r >= 0 && r < n && c >= 0 && c < n && on.has(r * n + c);
+  const d = [];
+  for (const i of cells) {
+    const r = Math.floor(i / n);
+    const c = i % n;
+    if (!at(r - 1, c)) d.push(`M${c * cell} ${r * cell}h${cell}`);
+    if (!at(r + 1, c)) d.push(`M${c * cell} ${(r + 1) * cell}h${cell}`);
+    if (!at(r, c - 1)) d.push(`M${c * cell} ${r * cell}v${cell}`);
+    if (!at(r, c + 1)) d.push(`M${(c + 1) * cell} ${r * cell}v${cell}`);
+  }
+  svg.innerHTML = `<path d="${d.join("")}" fill="none" stroke="rgba(226, 148, 72, 0.92)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
 function renderTutorial() {
   app.querySelectorAll(".tut-card").forEach((n) => n.remove());
   const grid = app.querySelector("[data-grid]");
@@ -600,6 +637,7 @@ function renderTutorial() {
   grid.classList.add("tut");
   [...grid.children].forEach((c) => c.classList.remove("lit"));
   cells.forEach((i) => grid.children[i] && grid.children[i].classList.add("lit"));
+  paintOutline(cells);
   const hypo = app.querySelector('[data-act="hypo"]');
   if (hypo) hypo.classList.toggle("lit", tut.step === 3);
 
@@ -626,6 +664,7 @@ function nextTutorial() {
   }
   const grid = app.querySelector("[data-grid]");
   if (grid) grid.classList.remove("tut");
+  paintOutline([]);
   app.querySelectorAll(".cell.lit").forEach((c) => c.classList.remove("lit"));
   const hypo = app.querySelector('[data-act="hypo"]');
   if (hypo) hypo.classList.remove("lit");
