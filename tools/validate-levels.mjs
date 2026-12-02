@@ -11,7 +11,7 @@
  *   3. 数据自洽：regions 长度、区号连续、solution 与 regions 匹配
  *   4. 100 关无同构（旋转/镜像 + 颜色重编号后不重复）
  *   5. 每 4 关一组：3 关简单/正常 + 1 关困难
- *   6. 每组四关尺寸完全一致（不允许 4×4 简单关配 7×7 困难关）
+ *   6. 每组四关尺寸完全一致（最小 5×5，不允许同组混入不同尺寸）
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -277,7 +277,7 @@ LEVELS.forEach((lv, index) => {
 const bySize = {};
 for (const l of LEVELS) bySize[l.size] = (bySize[l.size] || 0) + 1;
 
-// 每组四关必须是同一尺寸，否则难度波浪会混进「4×4 简单 + 7×7 困难」
+// 每组四关必须是同一尺寸，否则难度波浪会混进不同尺寸的盘面
 let mixedWaves = 0;
 for (let i = 0; i < LEVELS.length; i += 4) {
   const group = LEVELS.slice(i, i + 4);
