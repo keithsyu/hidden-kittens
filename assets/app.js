@@ -174,11 +174,9 @@ function layoutBoard() {
   svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
   svg.setAttribute("width", size);
   svg.setAttribute("height", size);
-  // 区界两层：先铺一条米白粗缝保留呼吸感，再压一条 2.5px 深棕线做分界
-  const seam = Math.max(5, Math.round(cell * 0.1));
-  const d = paths.join("");
-  svg.innerHTML = `<path d="${d}" fill="none" stroke="#FFFBF2" stroke-width="${seam}" stroke-linecap="round"/>
-    <path d="${d}" fill="none" stroke="#4A3B32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // 区界只留一层深棕线：和外框同色同宽，转角用 round 接圆
+  svg.innerHTML = `<path d="${paths.join("")}" fill="none" stroke="#4A3B32" stroke-width="2.5"
+    stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
 function cellAt(i) {
@@ -750,6 +748,12 @@ window.addEventListener("resize", () => {
 });
 window.addEventListener("orientationchange", () => setTimeout(() => game && layoutBoard(), 120));
 window.addEventListener("hashchange", route);
+
+// iOS Safari 双指 / 双击缩放的最后一层兜底：连点棋盘也不会把画面放大
+["gesturestart", "gesturechange", "gestureend"].forEach((ev) =>
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
+);
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
 
 // 棋盘事件在每次进入关卡时重新绑定（DOM 已换）
 const origPlay = screenPlay;
