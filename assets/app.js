@@ -473,12 +473,13 @@ function win() {
   const id = game.level.id;
   const fresh = S.markCleared(id, Date.now() - game.t0);
   const idx = LEVELS.indexOf(game.level);
+  const isLast = idx >= LEVELS.length - 1;
   const next = LEVELS[Math.min(idx + 1, LEVELS.length - 1)].id;
   const el = modal(
     `<img class="art" src="${ART}modal-victory.png" alt="" />
      <h3>泡汤完成！</h3>
      <p>${game.level.name} · 用时 ${fmt(Date.now() - game.t0)}${fresh ? " · 金币 +20" : ""}</p>
-     <button class="cta" data-act="next">下一关</button>
+     <button class="cta" data-act="next">${isLast ? "回到选关" : "下一关"}</button>
      <div class="sub-actions">
        <button data-act="again">再玩一次</button>
        <button data-act="pick">选关</button>
@@ -487,7 +488,7 @@ function win() {
   );
   el.querySelector('[data-act="next"]').addEventListener("click", () => {
     closeOverlays();
-    location.hash = `#/play/${next}`;
+    location.hash = isLast ? "#/levels" : `#/play/${next}`;
   });
   el.querySelector('[data-act="again"]').addEventListener("click", () => {
     closeOverlays();
