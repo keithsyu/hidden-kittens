@@ -22,7 +22,14 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; }
+html, body {
+  height: 100%;
+  /* iOS Safari：不让双击/双指把页面放大 */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
 body {
   background: var(--bg);
   color: var(--ink);
@@ -30,8 +37,13 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button {
+  font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
 img { display: block; -webkit-user-drag: none; }
 
 .app {
@@ -43,6 +55,9 @@ img { display: block; -webkit-user-drag: none; }
   background: var(--surface);
   overflow: hidden;
   box-shadow: 0 0 0 1px var(--line);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .screen {
   position: absolute;
@@ -156,28 +171,29 @@ img { display: block; -webkit-user-drag: none; }
 .notice .rule-line em { font-style: normal; color: #c07a3f; font-weight: 800; }
 .notice .status { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted-2); letter-spacing: 0.04em; }
 .board-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 16px 8px; }
-.board { position: relative; border-radius: 12px; background: var(--surface); }
+.board { position: relative; border-radius: 10px; }
 .grid {
-  display: grid; gap: 0; border-radius: 12px; overflow: hidden;
-  box-shadow: 0 0 0 1.5px #e8d6bc;
+  display: grid; gap: 0; border-radius: 10px; overflow: hidden;
+  /* 外框和区界同一条深棕线：只留一层，不叠白边 */
+  box-shadow: 0 0 0 2.5px var(--ink);
+  touch-action: manipulation;
 }
 .cell {
   position: relative; display: flex; align-items: center; justify-content: center;
   width: var(--cell); height: var(--cell); touch-action: none;
-  /* 同色区内：1px 深棕细线（右侧/下方各一条），让每格都数得清 */
-  border-radius: 2px;
+  /* 同色区内部：极浅 1px 细线，只负责标出格子位置 */
   background-image:
-    linear-gradient(to right, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.24) calc(100% - 1px)),
-    linear-gradient(to bottom, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.24) calc(100% - 1px));
+    linear-gradient(to right, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.12) calc(100% - 1px)),
+    linear-gradient(to bottom, rgba(74, 59, 50, 0) calc(100% - 1px), rgba(74, 59, 50, 0.12) calc(100% - 1px));
   background-repeat: no-repeat;
 }
 .cell .piece { width: 88%; height: 88%; object-fit: contain; animation: pop 0.18s ease; }
 @keyframes pop { from { transform: scale(0.72); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
 .cell .draft { width: 56%; height: 56%; opacity: 0.78; }
-.cell .x { position: relative; width: 42%; height: 42%; }
+.cell .x { position: relative; width: 34%; height: 34%; opacity: 0.42; }
 .cell .x::before, .cell .x::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 100%; height: 2.6px;
-  border-radius: 2px; background: var(--x); opacity: 0.72;
+  content: ""; position: absolute; left: 50%; top: 50%; width: 100%; height: 2px;
+  border-radius: 2px; background: var(--ink);
 }
 .cell .x::before { transform: translate(-50%, -50%) rotate(45deg); }
 .cell .x::after { transform: translate(-50%, -50%) rotate(-45deg); }
