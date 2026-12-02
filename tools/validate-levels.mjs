@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 独立关卡校验（不依赖 assets/engine.js，故意另写一套求解器）
+ * 独立关卡校验（不依赖 src/core，故意另写一套求解器）
  *
  *   node tools/validate-levels.mjs
  *
@@ -19,7 +19,7 @@ import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const { LEVELS } = await import(pathToFileURL(path.join(root, "assets/levels.js")).href);
+const { LEVELS } = await import(pathToFileURL(path.join(root, "src/core/levels.js")).href);
 
 const CAT = 1, NO = 2, UNK = 0;
 

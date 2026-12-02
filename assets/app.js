@@ -1,8 +1,29 @@
 // 水豚泡汤 · 界面层（原生 ES 模块，无构建）
-import { LEVELS } from "./levels.js";
-import * as E from "./engine.js";
+// 这里只做三件事：渲染、绑事件、调用 core / adapter。
+// 规则、经济、存档结构全在 src/core；存储与广告各自走 src/adapters。
+import {
+  LEVELS,
+  Board,
+  PLACE,
+  assignColors,
+  deduce,
+  explain,
+  nextCat,
+  neighbors,
+  MAX_STAMINA,
+  ENTER_COST,
+  MAX_HEARTS,
+  MILK_COST,
+  MILK_GAIN,
+  AD_COIN_REWARD,
+  REVIVE_COST,
+  EXTEND_COST,
+  EXTEND_SECONDS,
+  timeLimitOf,
+  msToNextStamina,
+} from "../src/core/index.js";
 import * as S from "./store.js";
-import { triggerRewardedAd } from "./ads.js";
+import { adAdapter } from "../src/adapters/ads.js";
 
 const ART = "./public/assets/theme/";
 const app = document.getElementById("app");
@@ -11,20 +32,27 @@ const TUTORIAL_ID = "001";
 
 let game = null;
 let tut = null;
+let clock = 0;
+let staminaClock = 0;
 let lastTap = { i: -1, t: 0 };
 let drag = null;
 let toastTimer = 0;
 let tutPending = false;
 
 const pad = (n) => String(n).padStart(3, "0");
+// 未解锁关卡用一枚同色系小锁，避免彩色 emoji 破坏奶油调
+const LOCK_ICON =
+  '<svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="1.6" y="6" width="8.8" height="6.8" rx="1.7" fill="currentColor"/></svg>';
 const skin = () => S.SKINS.find((s) => s.id === S.get().skin) || S.SKINS[0];
 const skinFile = () => skin().file;
-// 皮肤大图：文件存在就用它；万一缺图，onerror 换成该皮肤的棋子图放大顶上
-const artImg = (file, cls) => `<img class="${cls}" src="${ART}${file}" data-fb="${skinFile()}" alt="" />`;
-const fmt = (ms) => {
-  const s = Math.max(0, Math.round(ms / 1000));
+
+const clockText = (sec) => {
+  const s = Math.max(0, Math.round(sec));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
+
+// 皮肤大图：文件存在就用它；万一缺图，onerror 换成该皮肤的棋子图放大顶上
+const artImg = (file, cls) => `<img class="${cls}" src="${ART}${file}" data-fb="${skinFile()}" alt="" />`;
 
 /** 给带 data-fb 的图挂兜底：缺图就换成本皮肤的棋子图，绝不回退默认水豚 */
 function bindArtFallback(scope) {
@@ -40,47 +68,82 @@ function bindArtFallback(scope) {
   });
 }
 
+/** 体力条：⚡ 12/30 + 下一点倒计时 */
+function staminaHTML() {
+  const s = S.regen();
+  const left = msToNextStamina(s.stamina, s.staminaAt);
+  return `<span class="st-icon">⚡</span><b>${s.stamina}<span class="st-max">/${MAX_STAMINA}</span></b>${
+    s.stamina < MAX_STAMINA ? `<i data-regen>· ${clockText(Math.ceil(left / 1000))}</i>` : ""
+  }`;
+}
+
 /* ------------------------------ 首页 ------------------------------ */
 function screenHome() {
   game = null;
   tut = null;
-  const done = S.clearedCount();
+  stopClock();
+  const s = S.get();
+  const run = s.run && byId.get(s.run.id) ? s.run : null;
+  const runIdx = run ? LEVELS.findIndex((l) => l.id === run.id) + 1 : 0;
+
   app.innerHTML = `
     <div class="screen home">
-      <div class="brand">CAPYBARA ONSEN</div>
+      <div class="home-top">
+        <button class="chip stamina" data-act="milk" data-stamina>${staminaHTML()}</button>
+        <div class="chip coins">🪙 <b>${s.coins}</b></div>
+        <button class="chip ad" data-act="ad-coins">广告 +${AD_COIN_REWARD}</button>
+      </div>
       ${artImg(skin().home, "hero")}
       <h1>水豚<span>泡汤</span></h1>
       <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
       <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
       <div class="spacer"></div>
-      <button class="btn" data-act="start">开 始 泡 汤</button>
+      ${
+        run
+          ? `<button class="btn resume" data-act="resume">
+               <span>继续闯关 · 第 ${runIdx} 关</span>
+               <i>剩 ${clockText(run.board.timeLeft)} · ❤ ${run.board.hearts} · ${run.board.cats.length} 只已入池</i>
+             </button>`
+          : ""
+      }
+      <button class="btn ${run ? "ghost" : ""}" data-act="start">${run ? "开 始 新 的 一 关" : "开 始 泡 汤"}</button>
       <div class="row2">
         <button class="mini" data-act="skins"><img src="${ART}btn-skin-shop.png" alt="" />皮肤衣柜</button>
         <button class="mini" data-act="levels">选 关</button>
       </div>
-      <div class="meta">已通关 ${done} / 100 · 金币 ${S.get().coins}</div>
+      <div class="home-foot">
+        <button class="milk" data-act="milk">🥛 喝牛奶<i>+${MILK_GAIN}⚡</i></button>
+        <div class="meta">已通关 ${S.countCleared()} / ${LEVELS.length}</div>
+      </div>
     </div>`;
   bindArtFallback(app);
+  startStaminaClock();
 }
 
-/** 换肤后首页大图要立刻跟着换，不用等下一次路由 */
-function refreshHome() {
+/** 换肤 / 体力变化后当前页要立刻跟着变，不用等下一次路由 */
+function refreshScreen() {
   const hash = location.hash.replace(/^#/, "") || "/home";
-  if (hash === "/home") screenHome();
+  if (game) return;
+  if (hash === "/levels") screenLevels();
+  else screenHome();
 }
 
 /* ------------------------------ 选关 ------------------------------ */
 function screenLevels() {
   game = null;
-  const cleared = S.get().cleared;
+  tut = null;
+  stopClock();
+  const s = S.get();
   const waves = [];
   for (let i = 0; i < LEVELS.length; i += 4) waves.push(LEVELS.slice(i, i + 4));
+
   app.innerHTML = `
     <div class="screen">
       <div class="head">
         <button class="icon-btn" data-act="home">‹</button>
         <h2>选 关</h2>
-        <div class="sub">已通关 ${S.clearedCount()} / 100</div>
+        <button class="chip stamina sm" data-act="milk" data-stamina>${staminaHTML()}</button>
+        <div class="sub">${S.countCleared()} / ${LEVELS.length}</div>
       </div>
       <div class="levels">
         ${waves
@@ -89,51 +152,79 @@ function screenLevels() {
           <div class="wave"><span class="tag">第 ${wi + 1} 组</span><span class="rule"></span></div>
           <div class="grid-lv">
             ${w
-              .map(
-                (lv) => `
+              .map((lv) => {
+                const idx = LEVELS.indexOf(lv);
+                const locked = idx > s.unlocked;
+                return `
               <button class="lv-btn ${lv.difficulty === "困难" ? "hard" : ""} ${
-                  cleared[lv.id] ? "done" : ""
-                }" data-act="open" data-id="${lv.id}">
-                <span class="n">${Number(lv.id)}</span>
+                  s.cleared[lv.id] ? "done" : ""
+                } ${locked ? "locked" : ""}" data-act="open" data-id="${lv.id}">
+                <span class="n">${locked ? LOCK_ICON : Number(lv.id)}</span>
                 <span class="d">${lv.difficulty}</span>
-              </button>`
-              )
+              </button>`;
+              })
               .join("")}
           </div>`
           )
           .join("")}
       </div>
     </div>`;
+  startStaminaClock();
 }
 
 /* ------------------------------ 棋盘 ------------------------------ */
-function screenPlay(id, { tutorial = false } = {}) {
+function screenPlay(id, opts = {}) {
   const level = byId.get(id) || LEVELS[0];
   const idx = LEVELS.indexOf(level);
+  const limit = timeLimitOf(level.difficulty);
+  const tutorial = !!opts.tutorial;
+  const s = S.get();
+
+  let board = null;
+  let resumed = false;
+
+  if (tutorial) {
+    // 教程固定在第 1 关：不扣体力、不计时、不写存档
+    board = new Board(level, { hearts: MAX_HEARTS, timeLeft: limit });
+  } else if (!opts.restart && s.run && s.run.id === level.id) {
+    board = Board.fromJSON(level, s.run.board);
+    resumed = true;
+  } else {
+    if (!S.spendStamina(ENTER_COST)) {
+      location.hash = "#/home";
+      setTimeout(() => openMilk("体力不够啦，先喝杯牛奶？"), 60);
+      return;
+    }
+    board = new Board(level, { hearts: MAX_HEARTS, timeLeft: limit });
+  }
+
+  tut = null;
+  if (staminaClock) {
+    clearInterval(staminaClock);
+    staminaClock = 0;
+  }
   game = {
     level,
-    cats: new Set(),
-    marks: new Set(),
-    drafts: new Set(),
-    towels: new Set(),
-    hearts: 3,
-    hypo: false,
-    done: false,
-    t0: Date.now(),
-    freeHint: S.hasFreeHint(level.id),
+    board,
+    index: idx,
+    tutorial,
+    resumed,
+    freeHint: resumed ? !!(s.run && s.run.freeHint) : S.hasFreeHint(level.id),
+    startedAt: Date.now(),
   };
+
   app.innerHTML = `
     <div class="screen play">
       <div class="topbar">
         <button class="icon-btn" data-act="back">‹</button>
-        <div class="title">第 ${idx + 1} 关 · ${level.size}×${level.size}</div>
-        <div class="grow"></div>
+        <div class="title">第 ${idx + 1} 关</div>
+        <div class="timer" data-timer>${clockText(board.timeLeft)}</div>
         <div class="hearts" data-hearts></div>
         <button class="icon-btn" data-act="rules" aria-label="玩法">?</button>
       </div>
       <div class="notice">
         <div class="rule-line">每行 · 每列 · 每块，只留 <b>1 只</b> 水豚</div>
-        <div class="status"><span>${level.name} · ${level.difficulty}</span><span data-prog></span></div>
+        <div class="status"><span>${level.name} · ${level.difficulty} · ${level.size}×${level.size}</span><span data-prog></span></div>
       </div>
       <div class="board-wrap">
         <div class="board">
@@ -149,21 +240,25 @@ function screenPlay(id, { tutorial = false } = {}) {
       <div class="toast" data-toast></div>
     </div>`;
 
+  bindBoard();
   buildBoard();
   layoutBoard();
   paintAll();
+  if (!tutorial) persistRun();
   if (tutorial) startTutorial();
+
+  startClock();
+  if (!tutorial && board.hearts <= 0) setTimeout(showRevive, 260);
 }
 
 function buildBoard() {
   const { level } = game;
   const n = level.size;
-  const colors = E.assignColors(n, level.regions);
+  const colors = assignColors(n, level.regions);
   const grid = app.querySelector("[data-grid]");
   grid.innerHTML = level.regions
     .map(
-      (g, i) =>
-        `<div class="cell" data-i="${i}" style="background-color:${colors.get(g)}"></div>`
+      (g, i) => `<div class="cell" data-i="${i}" style="background-color:${colors.get(g)}"></div>`
     )
     .join("");
   grid.style.gridTemplateColumns = `repeat(${n}, var(--cell))`;
@@ -176,20 +271,20 @@ function layoutBoard() {
   const board = app.querySelector(".board");
   if (!wrap || !board) return;
   // 底座内边距 8px、1px 描边（两侧共 2px）、格子间隙 3px
-  const pad = 8;
+  const padSize = 8;
   const rim = 2;
   const gap = 3;
   const availW = wrap.clientWidth - 32;
   const availH = wrap.clientHeight - 12;
-  const inner = Math.min(availW, availH) - 2 * pad - rim - (n - 1) * gap;
+  const inner = Math.min(availW, availH) - 2 * padSize - rim - (n - 1) * gap;
   // 关键：格子尺寸只由棋盘可用区域决定，提示卡开合、标记多少都不会改动它。
   // 10×10 封顶 30px，再大就挤到底栏了。
   const cap = n >= 10 ? 30 : 999;
   const cell = Math.max(18, Math.min(cap, Math.floor(inner / n)));
-  const size = cell * n + (n - 1) * gap + 2 * pad + rim;
+  const size = cell * n + (n - 1) * gap + 2 * padSize + rim;
   board.style.setProperty("--cell", `${cell}px`);
   board.style.setProperty("--gap", `${gap}px`);
-  board.style.setProperty("--pad", `${pad}px`);
+  board.style.setProperty("--pad", `${padSize}px`);
   board.style.setProperty("--tile-radius", `${Math.min(8, Math.round(cell * 0.16))}px`);
   board.style.width = `${size}px`;
   board.style.height = `${size}px`;
@@ -204,12 +299,20 @@ function cellAt(i) {
 
 function paintCell(i) {
   const el = cellAt(i);
-  if (!el) return;
-  if (game.cats.has(i)) el.innerHTML = `<img class="piece" src="${ART}${skinFile()}" alt="" />`;
-  else if (game.drafts.has(i)) el.innerHTML = `<img class="draft dot" src="${ART}draft-dot.png" alt="" />`;
-  else if (game.towels.has(i)) {
+  if (!el || !game) return;
+  const b = game.board;
+  el.classList.toggle("water", b.isWater(i) && !b.isRed(i));
+  el.classList.toggle("locked", b.isLocked(i) && !b.cats.has(i));
+
+  if (b.cats.has(i)) {
+    el.innerHTML = `<img class="piece" src="${ART}${skinFile()}" alt="" />`;
+  } else if (b.isRed(i)) {
+    el.innerHTML = `<span class="x red"></span>`;
+  } else if (b.drafts.has(i)) {
+    el.innerHTML = `<img class="draft dot" src="${ART}draft-dot.png" alt="" />`;
+  } else if (b.towels.has(i)) {
     el.innerHTML = `<img class="draft towel" src="${ART}mark-towel.png" alt="" />`;
-    // 毛巾素材还没放进来时，用实心圆圈占位，不留空
+    // 毛巾素材缺图时用实心圆点占位，不留空
     const img = el.querySelector("img");
     const fallback = () => {
       if (!img.isConnected) return;
@@ -218,137 +321,171 @@ function paintCell(i) {
     };
     img.addEventListener("error", fallback);
     if (img.complete && img.naturalWidth === 0) fallback();
-  } else if (game.marks.has(i)) el.innerHTML = `<span class="x"></span>`;
-  else el.innerHTML = "";
+  } else if (b.marks.has(i)) {
+    el.innerHTML = `<span class="x"></span>`;
+  } else {
+    el.innerHTML = "";
+  }
 }
 
 function paintAll() {
-  const n = game.level.size;
+  const b = game.board;
+  const n = b.n;
   for (let i = 0; i < n * n; i++) paintCell(i);
+
   const hearts = app.querySelector("[data-hearts]");
   if (hearts) {
-    hearts.innerHTML = Array.from({ length: 3 })
-      .map((_, k) => `<img src="${ART}${k < game.hearts ? "heart-full" : "heart-empty"}.png" alt="" />`)
+    hearts.innerHTML = Array.from({ length: MAX_HEARTS })
+      .map((_, k) => `<img src="${ART}${k < b.hearts ? "heart-full" : "heart-empty"}.png" alt="" />`)
       .join("");
   }
+
   const prog = app.querySelector("[data-prog]");
-  if (prog) prog.textContent = `${game.cats.size} / ${n} 只`;
+  if (prog) prog.textContent = `${b.catsCount} / ${n} 只`;
+
+  updateTimer(b.timeLeft);
+
   const hintCost = app.querySelector("[data-hint-cost]");
   if (hintCost) hintCost.textContent = game.freeHint ? "本关免费 1 次" : "看广告";
+
   const hypoBtn = app.querySelector('[data-act="hypo"]');
-  if (hypoBtn) hypoBtn.classList.toggle("on", game.hypo);
+  if (hypoBtn) hypoBtn.classList.toggle("on", b.hypo);
+
   const notice = app.querySelector(".rule-line");
   if (notice) {
-    notice.innerHTML = game.hypo
+    notice.innerHTML = b.hypo
       ? `点一下<em>虚线圆</em>，点两下<em>毛巾</em>，点三下<em>清空</em>`
       : `每行 · 每列 · 每块，只留 <b>1 只</b> 水豚`;
   }
 }
 
+function updateTimer(left) {
+  const el = app.querySelector("[data-timer]");
+  if (!el) return;
+  el.textContent = clockText(left);
+  el.classList.toggle("warn", left <= 30);
+}
+
+/* ------------------------------ 计时 ------------------------------ */
+function startClock() {
+  stopClock();
+  if (!game) return;
+  clock = setInterval(() => {
+    if (!game || game.board.done || tut) return;
+    if (app.querySelector(".overlay")) return; // 弹窗打开时暂停倒计时
+    const left = game.board.tick();
+    updateTimer(left);
+    if (!game.tutorial) persistRun();
+    if (left <= 0) {
+      stopClock();
+      showTimeout();
+    }
+  }, 1000);
+}
+
+function stopClock() {
+  if (clock) clearInterval(clock);
+  clock = 0;
+}
+
+/** 首页 / 选关上的体力倒计时与恢复 */
+function startStaminaClock() {
+  if (staminaClock) clearInterval(staminaClock);
+  staminaClock = setInterval(() => {
+    if (game) return;
+    const before = S.get().stamina;
+    const s = S.regen();
+    const hash = location.hash.replace(/^#/, "");
+    if (s.stamina !== before) {
+      // 体力真的涨了才重绘，避免每秒闪；有弹窗时先不动，免得把弹窗刷掉
+      if (app.querySelector(".overlay")) return;
+      if (hash === "" || hash === "/home") screenHome();
+      else if (hash === "/levels") screenLevels();
+      return;
+    }
+    const regen = app.querySelector("[data-regen]");
+    if (regen) regen.textContent = clockText(Math.ceil(msToNextStamina(s.stamina, s.staminaAt) / 1000));
+  }, 1000);
+}
+
+function persistRun() {
+  if (!game || game.tutorial || game.board.done) return;
+  S.saveRun(game.level.id, game.board, { freeHint: game.freeHint });
+}
+
 /* ------------------------------ 交互 ------------------------------ */
 function toast(msg) {
-  const el = app.querySelector("[data-toast]");
-  if (!el) return;
+  // 首页 / 选关没有棋盘，缺 toast 节点时补一个，保证提示都能看到
+  let el = app.querySelector("[data-toast]");
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "toast";
+    el.dataset.toast = "";
+    el.style.bottom = "88px";
+    app.appendChild(el);
+  }
   el.textContent = msg;
   el.classList.add("on");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("on"), 1500);
 }
 
-function toggleMark(i) {
-  if (game.cats.has(i)) return;
-  game.drafts.delete(i);
-  game.towels.delete(i);
-  if (game.marks.has(i)) game.marks.delete(i);
-  else game.marks.add(i);
-  paintCell(i);
-}
+/** 正式落子：对了整块变温泉，错了红叉扣心 */
+function placeAt(i) {
+  if (!game || game.board.done) return;
+  const b = game.board;
+  if (b.isLocked(i)) return;
+  lastTap = { i: -1, t: 0 };
 
-/** 假设模式：同格子按「虚线圆 → 毛巾 → 清空」循环，连点两下自然就是毛巾 */
-function cycleDraft(i) {
-  if (game.cats.has(i)) return;
-  game.marks.delete(i);
-  if (game.drafts.has(i)) {
-    game.drafts.delete(i);
-    game.towels.add(i);
-  } else if (game.towels.has(i)) {
-    game.towels.delete(i);
-  } else {
-    game.drafts.add(i);
-  }
-  paintCell(i);
-}
+  const res = b.place(i);
+  if (res.kind === PLACE.BLOCKED) return;
 
-function placeCat(i) {
-  if (game.done) return;
-  if (game.cats.has(i)) {
-    game.cats.delete(i);
-    paintCell(i);
+  if (res.kind === PLACE.RIGHT) {
     paintAll();
+    if (!game.tutorial) persistRun();
+    if (res.solved) win();
+    else toast("这一池满员，整块变温泉啦");
     return;
   }
-  game.marks.delete(i);
-  game.drafts.delete(i);
-  game.towels.delete(i);
-  const why = E.conflictOf(game.level, game.cats, i);
-  if (why) {
-    game.hearts -= 1;
+
+  if (res.kind === PLACE.WRONG) {
+    // 教程里演示不扣心
+    if (game.tutorial) b.hearts = MAX_HEARTS;
+    paintCell(i);
+    paintAll();
     const el = cellAt(i);
-    el.classList.add("shake");
-    setTimeout(() => el.classList.remove("shake"), 340);
-    paintCell(i);
-    paintAll();
-    toast(
-      why === "near"
-        ? "挨太近啦，八向都不能相邻"
-        : why === "row"
-        ? "这一行已经有水豚了"
-        : why === "col"
-        ? "这一列已经有水豚了"
-        : "这块温泉池已经有水豚了"
-    );
-    if (game.hearts <= 0) setTimeout(showRevive, 380);
-    return;
+    if (el) {
+      el.classList.add("shake");
+      setTimeout(() => el.classList.remove("shake"), 340);
+    }
+    toast("这里没有人哦");
+    if (!game.tutorial) persistRun();
+    if (b.hearts <= 0 && !game.tutorial) setTimeout(showRevive, 380);
   }
-  game.cats.add(i);
-  paintCell(i);
-  paintAll();
-  if (E.isSolved(game.level, game.cats)) win();
 }
 
 function tap(i) {
-  if (!game || game.done) return;
-  if (game.hypo) {
-    cycleDraft(i);
+  if (!game || game.board.done) return;
+  const b = game.board;
+  if (b.hypo) {
+    b.cycleDraft(i);
+    paintCell(i);
+    if (!game.tutorial) persistRun();
     return;
   }
-  toggleMark(i);
+  // 正式模式：单击划叉，同一格 320ms 内再点一次就落子
   const now = Date.now();
-  if (lastTap.i === i && now - lastTap.t < 320) {
-    lastTap = { i: -1, t: 0 };
-    game.marks.delete(i);
-    placeCat(i);
-  } else {
-    lastTap = { i, t: now };
+  const dbl = lastTap.i === i && now - lastTap.t < 320;
+  lastTap = { i, t: now };
+  if (dbl) {
+    b.marks.delete(i);
+    paintCell(i);
+    placeAt(i);
+    return;
   }
-}
-
-/** 滑动时给一个格子落标记：只想加不想减，滑过已标记的格子保持原样 */
-function dragMark(i) {
-  if (!game || game.cats.has(i)) return;
-  if (game.hypo) {
-    // 滑动只铺虚线圆，不做三态循环，免得一路滑过去把标记擦掉
-    if (game.drafts.has(i)) return;
-    game.marks.delete(i);
-    game.towels.delete(i);
-    game.drafts.add(i);
-  } else {
-    if (game.marks.has(i)) return;
-    game.drafts.delete(i);
-    game.towels.delete(i);
-    game.marks.add(i);
-  }
+  b.toggleMark(i);
   paintCell(i);
+  if (!game.tutorial) persistRun();
 }
 
 function bindBoard() {
@@ -361,10 +498,10 @@ function bindBoard() {
   function hit(px, py) {
     const n = game.level.size;
     const box = grid.getBoundingClientRect();
-    const px2 = parseFloat(getComputedStyle(board).getPropertyValue("--cell")) || 0;
+    const cellSize = parseFloat(getComputedStyle(board).getPropertyValue("--cell")) || 0;
     const gap = parseFloat(getComputedStyle(board).getPropertyValue("--gap")) || 0;
-    if (!px2) return -1;
-    const step = px2 + gap;
+    if (!cellSize) return -1;
+    const step = cellSize + gap;
     const c = Math.floor((px - box.left) / step);
     const r = Math.floor((py - box.top) / step);
     if (c < 0 || c >= n || r < 0 || r >= n) return -1;
@@ -374,8 +511,10 @@ function bindBoard() {
   // 两次指针采样之间可能跨好几格，沿直线补齐，快速滑动也不漏格
   function walk(from, to, cb) {
     const n = game.level.size;
-    const x1 = from % n, y1 = Math.floor(from / n);
-    const x2 = to % n, y2 = Math.floor(to / n);
+    const x1 = from % n;
+    const y1 = Math.floor(from / n);
+    const x2 = to % n;
+    const y2 = Math.floor(to / n);
     const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
     for (let s = 0; s <= steps; s++) {
       const t = steps ? s / steps : 0;
@@ -385,14 +524,22 @@ function bindBoard() {
     }
   }
 
+  const paintDrag = (i) => {
+    if (game.board.dragMark(i)) paintCell(i);
+  };
+
   grid.addEventListener("pointerdown", (e) => {
-    if (!game || game.done) return;
+    if (!game || game.board.done) return;
     if (e.button > 0) return;
     const i = hit(e.clientX, e.clientY);
     if (i < 0) return;
     drag = { start: i, last: i, moved: false };
     // 手指/鼠标滑出棋盘范围也继续收到事件，不会被当作中断
-    try { grid.setPointerCapture(e.pointerId); } catch (err) {}
+    try {
+      grid.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* 老浏览器不支持就算了 */
+    }
   });
 
   grid.addEventListener("pointermove", (e) => {
@@ -401,10 +548,11 @@ function bindBoard() {
     if (i < 0 || i === drag.last) return;
     if (!drag.moved) {
       drag.moved = true;
-      dragMark(drag.start);
+      paintDrag(drag.start);
     }
-    walk(drag.last, i, dragMark);
+    walk(drag.last, i, paintDrag);
     drag.last = i;
+    if (!game.tutorial) persistRun();
   });
 
   grid.addEventListener("pointerup", () => {
@@ -418,7 +566,6 @@ function bindBoard() {
   grid.addEventListener("pointercancel", () => {
     drag = null;
   });
-
   grid.addEventListener("lostpointercapture", () => {
     drag = null;
   });
@@ -440,45 +587,50 @@ function closeHint() {
 }
 
 function doHint() {
-  const d = E.deduce(game.level, game.cats, game.marks);
+  const b = game.board;
+  const d = deduce(game.level, b.cats, b.marks);
   if (!d || d.dead) {
     doReveal();
     return;
   }
   if (d.cat) {
-    game.cats.add(d.cell);
-    game.marks.delete(d.cell);
-    game.drafts.delete(d.cell);
-    game.towels.delete(d.cell);
-    paintCell(d.cell);
+    const res = b.place(d.cell);
     paintAll();
+    if (res.kind !== PLACE.RIGHT) {
+      showHint("这一格推不出来", "<p>当前标记和规则打架了，先用「清除」把叉号清一清。</p>");
+      return;
+    }
+    if (!game.tutorial) persistRun();
     showHint(
       "这一格可以确定",
-      `<p>把已经泡上的水豚排除掉，这一格<b>只剩它</b>能泡。</p><p>先放上去，再顺着它把八邻划掉。</p>`
+      `<p>把已经泡上的水豚排除掉，这一格<b>只剩它</b>能泡。</p><p>放上去之后，这块温泉池会自动变成温泉水面。</p>`
     );
-    if (E.isSolved(game.level, game.cats)) win();
+    if (res.solved) win();
   } else {
-    game.marks.add(d.cell);
-    game.drafts.delete(d.cell);
-    game.towels.delete(d.cell);
+    b.marks.add(d.cell);
+    b.drafts.delete(d.cell);
+    b.towels.delete(d.cell);
     paintCell(d.cell);
-    showHint("先划掉这一格", `<p>${E.explain(game.level, game.cats, d.cell)}</p>`);
+    if (!game.tutorial) persistRun();
+    showHint("先划掉这一格", `<p>${explain(game.level, b.cats, d.cell)}</p>`);
   }
 }
 
 function doReveal() {
-  const i = E.nextCat(game.level, game.cats);
+  const b = game.board;
+  const i = nextCat(game.level, b.cats);
   if (i < 0) return;
-  game.marks.delete(i);
-  game.drafts.delete(i);
-  game.towels.delete(i);
-  game.cats.add(i);
-  paintCell(i);
+  const res = b.place(i);
   paintAll();
-  showHint("标出一只", `<p>这一只是对的：<em>第 ${Math.floor(i / game.level.size) + 1} 行，第 ${
-    (i % game.level.size) + 1
-  } 列</em>。剩下的用排除法慢慢来。</p>`);
-  if (E.isSolved(game.level, game.cats)) win();
+  if (res.kind !== PLACE.RIGHT) return;
+  if (!game.tutorial) persistRun();
+  showHint(
+    "标出一只",
+    `<p>这一只是对的：<em>第 ${Math.floor(i / game.level.size) + 1} 行，第 ${
+      (i % game.level.size) + 1
+    } 列</em>。整块温泉池已经跟着变水面了。</p>`
+  );
+  if (res.solved) win();
 }
 
 function useHint() {
@@ -489,9 +641,7 @@ function useHint() {
     doHint();
     return;
   }
-  askAd("hint", "看一段广告，换一次提示？", () => {
-    doHint();
-  });
+  askAd("hint", "看一段广告，换一次提示？", () => doHint());
 }
 
 function useReveal() {
@@ -519,73 +669,201 @@ function modal(html, opts = {}) {
   return el;
 }
 
-function askAd(scene, text, onOk) {
+async function askAd(scene, text, onOk) {
   const el = modal(
     `<h3>${text}</h3>
-     <p>网页测试阶段用 1.5 秒模拟激励视频<br>不会真的联网，也不会扣费</p>
+     <p>网页版用 ${(3000 / 1000).toFixed(0)} 秒模拟激励视频<br>不会真的联网，也不会扣费</p>
      <button class="cta" data-act="ad-ok">看 广 告</button>
      <div class="sub-actions"><button data-act="close">先不用</button></div>`,
     { name: "ask-ad", dismiss: true }
   );
-  el.querySelector('[data-act="ad-ok"]').addEventListener("click", () => {
+  el.querySelector('[data-act="ad-ok"]').addEventListener("click", async () => {
     closeOverlays();
-    triggerRewardedAd(scene, onOk);
+    const ok = await adAdapter.showRewarded(scene);
+    if (ok && onOk) onOk();
+    if (!ok) toast("广告没看完，没有奖励");
   });
   el.querySelector('[data-act="close"]').addEventListener("click", closeOverlays);
 }
 
-function showRevive() {
+/** 体力不足 / 主动点牛奶：40 金币或看广告换 +15⚡ */
+function openMilk(title) {
+  const s = S.regen();
   const el = modal(
-    `${artImg(skin().revive, "art")}
-     <h3>水豚被挤出池子啦</h3>
-     <p>爱心用完了，不过汤还热着。<br>看一小段广告就能满血继续这一关。</p>
-     <button class="cta" data-act="revive">看广告 · 满血复活</button>
+    `<h3>${title || "喝杯牛奶补体力"}</h3>
+     <p>当前 ⚡ ${s.stamina} / ${MAX_STAMINA} · 金币 ${s.coins}<br>一杯牛奶恢复 ${MILK_GAIN} ⚡，进一关要 ${ENTER_COST} ⚡</p>
+     <button class="cta" data-act="milk-coin">${MILK_COST} 金币 · 喝一杯</button>
      <div class="sub-actions">
-       <button data-act="quit">先回首页</button>
-     </div>
-     <div class="tiny">本关进度会保留到复活后</div>`,
-    { name: "revive", dismiss: false }
+       <button data-act="milk-ad">看广告 · 免费喝</button>
+       <button data-act="close">先不喝</button>
+     </div>`,
+    { name: "milk", dismiss: true }
   );
-  el.querySelector('[data-act="revive"]').addEventListener("click", () => {
+  el.querySelector('[data-act="milk-coin"]').addEventListener("click", () => {
+    if (!S.spendCoins(MILK_COST)) {
+      toast("金币不够，看广告能领 50");
+      return;
+    }
+    const got = S.gainStamina(MILK_GAIN);
     closeOverlays();
-    triggerRewardedAd("revive", () => {
-      game.hearts = 3;
-      paintAll();
-      toast("满血复活，继续泡汤");
-    });
+    toast(got > 0 ? `体力 +${got}⚡，继续泡汤` : "体力已经满啦");
+    refreshScreen();
   });
+  el.querySelector('[data-act="milk-ad"]').addEventListener("click", async () => {
+    closeOverlays();
+    const ok = await adAdapter.showRewarded("milk");
+    if (!ok) return;
+    const got = S.gainStamina(MILK_GAIN);
+    toast(got > 0 ? `体力 +${got}⚡，继续泡汤` : "体力已经满啦");
+    refreshScreen();
+  });
+  el.querySelector('[data-act="close"]').addEventListener("click", closeOverlays);
+}
+
+/** 看广告领金币 */
+async function watchForCoins() {
+  const ok = await adAdapter.showRewarded("coins");
+  if (!ok) return;
+  S.addCoins(AD_COIN_REWARD);
+  toast(`金币 +${AD_COIN_REWARD}`);
+  if (!game) refreshScreen();
+}
+
+/** 时间到：续时 / 重开 */
+function showTimeout() {
+  const b = game.board;
+  const el = modal(
+    `<h3>汤凉啦，时间到！</h3>
+     <p>${game.level.name} · 还差 ${b.n - b.catsCount} 只水豚<br>续 ${EXTEND_SECONDS} 秒继续泡，或者重新开一局。</p>
+     <button class="cta" data-act="t-ad">看广告 · 续 ${EXTEND_SECONDS} 秒</button>
+     <div class="sub-actions">
+       <button data-act="t-coin">${EXTEND_COST} 金币续时</button>
+       <button data-act="t-restart">重新开始（${ENTER_COST}⚡）</button>
+     </div>
+     <div class="sub-actions"><button data-act="quit">先回首页</button></div>`,
+    { name: "timeout", dismiss: false }
+  );
+
+  const extend = (seconds) => {
+    b.addTime(seconds);
+    closeOverlays();
+    updateTimer(b.timeLeft);
+    persistRun();
+    startClock();
+    toast(`时间 +${seconds} 秒`);
+  };
+
+  el.querySelector('[data-act="t-ad"]').addEventListener("click", async () => {
+    const ok = await adAdapter.showRewarded("timeout");
+    if (ok) extend(EXTEND_SECONDS);
+    else toast("广告没看完，没有续时");
+  });
+  el.querySelector('[data-act="t-coin"]').addEventListener("click", () => {
+    if (!S.spendCoins(EXTEND_COST)) {
+      toast("金币不够，看广告能领 50");
+      return;
+    }
+    extend(EXTEND_SECONDS);
+  });
+  el.querySelector('[data-act="t-restart"]').addEventListener("click", () => restartLevel());
   el.querySelector('[data-act="quit"]').addEventListener("click", () => {
+    S.clearRun();
     closeOverlays();
     location.hash = "#/home";
   });
 }
 
+/** 心用完了：广告 / 金币复活 */
+function showRevive() {
+  if (!game) return;
+  const el = modal(
+    `${artImg(skin().revive, "art")}
+     <h3>水豚被挤出池子啦</h3>
+     <p>爱心用完了，不过汤还热着。<br>看一小段广告或花金币，都能满血继续这一关。</p>
+     <button class="cta" data-act="r-ad">看广告 · 满血复活</button>
+     <div class="sub-actions">
+       <button data-act="r-coin">${REVIVE_COST} 金币复活</button>
+       <button data-act="quit">放弃这局</button>
+     </div>
+     <div class="tiny">本关进度会保留到复活后</div>`,
+    { name: "revive", dismiss: false }
+  );
+
+  const revive = () => {
+    game.board.revive();
+    paintAll();
+    closeOverlays();
+    persistRun();
+    if (!clock) startClock();
+    toast("满血复活，继续泡汤");
+  };
+
+  el.querySelector('[data-act="r-ad"]').addEventListener("click", async () => {
+    const ok = await adAdapter.showRewarded("revive");
+    if (ok) revive();
+    else toast("广告没看完，没有复活");
+  });
+  el.querySelector('[data-act="r-coin"]').addEventListener("click", () => {
+    if (!S.spendCoins(REVIVE_COST)) {
+      toast("金币不够，看广告能领 50");
+      return;
+    }
+    revive();
+  });
+  el.querySelector('[data-act="quit"]').addEventListener("click", () => {
+    S.clearRun();
+    closeOverlays();
+    location.hash = "#/home";
+  });
+}
+
+function restartLevel() {
+  if (!game) return;
+  if (!S.canPlay()) {
+    openMilk("体力不够啦，先喝杯牛奶？");
+    return;
+  }
+  closeOverlays();
+  stopClock();
+  screenPlay(game.level.id, { restart: true });
+}
+
+/* ------------------------------ 通关 ------------------------------ */
 function win() {
-  if (game.done) return;
-  game.done = true;
-  const id = game.level.id;
-  const fresh = S.markCleared(id, Date.now() - game.t0);
-  const idx = LEVELS.indexOf(game.level);
+  if (!game || !game.board.done) return;
+  // 教程只是演示，不发奖励也不写进度
+  if (game.tutorial) {
+    stopClock();
+    toast("干得漂亮，教程结束");
+    return;
+  }
+  stopClock();
+  const level = game.level;
+  const elapsed = Date.now() - game.startedAt;
+  const { reward, coins } = S.clearLevel(level.id, level.difficulty, elapsed);
+  const idx = game.index;
   const isLast = idx >= LEVELS.length - 1;
   const next = LEVELS[Math.min(idx + 1, LEVELS.length - 1)].id;
+
   const el = modal(
     `${artImg(skin().win, "art")}
      <h3>泡汤完成！</h3>
-     <p>${game.level.name} · 用时 ${fmt(Date.now() - game.t0)}${fresh ? " · 金币 +20" : ""}</p>
+     <p>${level.name} · 用时 ${clockText(elapsed / 1000)}<br>金币 +${reward}（现在 ${coins}）</p>
      <button class="cta" data-act="next">${isLast ? "回到选关" : "下一关"}</button>
      <div class="sub-actions">
-       <button data-act="again">再玩一次</button>
+       <button data-act="again">再玩一次（${ENTER_COST}⚡）</button>
        <button data-act="pick">选关</button>
      </div>`,
     { name: "victory", dismiss: false }
   );
+
   el.querySelector('[data-act="next"]').addEventListener("click", () => {
     closeOverlays();
     location.hash = isLast ? "#/levels" : `#/play/${next}`;
   });
   el.querySelector('[data-act="again"]').addEventListener("click", () => {
     closeOverlays();
-    screenPlay(id);
+    screenPlay(level.id, { restart: true });
   });
   el.querySelector('[data-act="pick"]').addEventListener("click", () => {
     closeOverlays();
@@ -597,7 +875,7 @@ function win() {
 function openSkins() {
   const s = S.get();
   const rows = S.SKINS.map((sk) => {
-    const owned = !!s.unlocked[sk.id];
+    const owned = !!s.owned[sk.id];
     const on = s.skin === sk.id;
     return `
       <div class="skin ${on ? "on" : ""}">
@@ -638,15 +916,16 @@ function openSkins() {
     const buy = e.target.closest('[data-act="buy-skin"]');
     if (wear) {
       S.setSkin(wear.dataset.skin);
-      refreshHome();
+      refreshScreen();
       openSkins();
     } else if (ad) {
       const id = ad.dataset.skin;
       closeOverlays();
-      triggerRewardedAd("skin", () => {
-        S.unlock(id);
+      adAdapter.showRewarded("skin").then((ok) => {
+        if (!ok) return;
+        S.unlockSkin(id);
         S.setSkin(id);
-        refreshHome();
+        refreshScreen();
         openSkins();
         toast("换装成功，去棋盘上看看");
       });
@@ -654,9 +933,9 @@ function openSkins() {
       const id = buy.dataset.skin;
       const sk = S.SKINS.find((x) => x.id === id);
       if (S.spendCoins(sk.price)) {
-        S.unlock(id);
+        S.unlockSkin(id);
         S.setSkin(id);
-        refreshHome();
+        refreshScreen();
         openSkins();
       } else {
         toast("金币不够，通关或看广告都能攒");
@@ -683,7 +962,7 @@ function tutorialCells(step) {
   }
   if (step === 2) {
     const center = Math.floor(n / 2) * n + Math.floor(n / 2);
-    return [center, ...E.neighbors(n)[center]];
+    return [center, ...neighbors(n)[center]];
   }
   return [];
 }
@@ -701,7 +980,7 @@ function paintOutline(cells) {
   const cs = getComputedStyle(board);
   const cell = parseFloat(cs.getPropertyValue("--cell")) || 0;
   const gap = parseFloat(cs.getPropertyValue("--gap")) || 0;
-  const pad = parseFloat(cs.getPropertyValue("--pad")) || 0;
+  const padSize = parseFloat(cs.getPropertyValue("--pad")) || 0;
   if (!cell) return;
   const stride = cell + gap;
   // 轮廓落在缝隙里、沿高亮块外沿走一圈；四角各外扩半个缝隙，转折处正好接上
@@ -722,10 +1001,12 @@ function paintOutline(cells) {
   for (const i of cells) {
     const r = Math.floor(i / n);
     const c = i % n;
-    const x = pad + c * stride;
-    const y = pad + r * stride;
-    const l = x - d0, rt = x + cell + d0;
-    const t = y - d0, bt = y + cell + d0;
+    const x = padSize + c * stride;
+    const y = padSize + r * stride;
+    const l = x - d0;
+    const rt = x + cell + d0;
+    const t = y - d0;
+    const bt = y + cell + d0;
     if (!at(r - 1, c)) d.push(`M${l} ${t}H${rt}`);
     if (!at(r + 1, c)) d.push(`M${l} ${bt}H${rt}`);
     if (!at(r, c - 1)) d.push(`M${l} ${t}V${bt}`);
@@ -776,6 +1057,9 @@ function nextTutorial() {
   app.querySelectorAll(".tut-card").forEach((n) => n.remove());
   tut = null;
   S.finishTutorial();
+  // 教程结束才开始计时
+  game.startedAt = Date.now();
+  startClock();
   toast("教程结束，开始泡汤");
 }
 
@@ -783,57 +1067,81 @@ function nextTutorial() {
 function route() {
   closeOverlays();
   app.querySelectorAll(".hint-card").forEach((n) => n.remove());
+  stopClock();
   const hash = location.hash.replace(/^#/, "") || "/home";
   if (hash.startsWith("/play/")) {
     const id = pad(hash.slice(6));
-    screenPlay(id, { tutorial: tutPending && id === TUTORIAL_ID });
+    const tutorial = tutPending && id === TUTORIAL_ID;
     tutPending = false;
+    screenPlay(id, { tutorial });
     return;
   }
   if (hash === "/levels") return screenLevels();
   screenHome();
 }
 
-app.addEventListener("click", (e) => {
+app.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-act]");
   if (!btn) return;
   const act = btn.dataset.act;
+
   if (act === "start") {
     if (!S.tutorialDone()) {
-      // 教程固定在第 1 关，只演示，不写通关
       tutPending = true;
       location.hash = `#/play/${TUTORIAL_ID}`;
-    } else {
-      location.hash = `#/play/${S.nextLevelId()}`;
+      return;
     }
+    const id = S.nextId();
+    if (!S.canPlay()) {
+      openMilk("体力不够啦，先喝杯牛奶？");
+      return;
+    }
+    location.hash = `#/play/${id}`;
+  } else if (act === "resume") {
+    const run = S.get().run;
+    if (!run) return;
+    location.hash = `#/play/${run.id}`;
   } else if (act === "levels") {
     location.hash = "#/levels";
   } else if (act === "home" || act === "back") {
     location.hash = "#/home";
   } else if (act === "open") {
-    location.hash = `#/play/${btn.dataset.id}`;
+    const id = btn.dataset.id;
+    if (!S.canOpen(id)) {
+      toast("先通关前面的关卡");
+      return;
+    }
+    if (!S.canPlay()) {
+      openMilk("体力不够啦，先喝杯牛奶？");
+      return;
+    }
+    location.hash = `#/play/${id}`;
   } else if (act === "skins") {
     openSkins();
+  } else if (act === "milk") {
+    openMilk();
+  } else if (act === "ad-coins") {
+    await watchForCoins();
   } else if (act === "clear") {
     if (!game) return;
-    game.marks.clear();
-    game.drafts.clear();
-    game.towels.clear();
+    game.board.clearMarks();
     paintAll();
+    persistRun();
     toast("标记都清干净了");
   } else if (act === "hint") {
-    if (game && !game.done) useHint();
+    if (game && !game.board.done) useHint();
   } else if (act === "reveal") {
-    if (game && !game.done) useReveal();
+    if (game && !game.board.done) useReveal();
   } else if (act === "hypo") {
-    if (!game || game.done) return;
-    game.hypo = !game.hypo;
+    if (!game || game.board.done) return;
+    game.board.hypo = !game.board.hypo;
     paintAll();
-    toast(game.hypo ? "假设模式：虚线圆 → 毛巾 → 清空" : "回到正式模式，双击落子");
+    persistRun();
+    toast(game.board.hypo ? "假设模式：虚线圆 → 毛巾 → 清空" : "回到正式模式，双击落子");
   } else if (act === "rules") {
     showHint(
       "怎么泡？",
-      "<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只水豚。</p><p>水豚怕挤，<b>八向</b>相邻都不行。拿不准就点「假设」先做草稿。</p>"
+      "<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只水豚。水豚怕挤，<b>八向</b>相邻都不行。</p><p>放对了整块池子会变成温泉；放错了会打红叉并扣 1 颗心。拿不准就点「假设」先做草稿。</p>"
     );
   } else if (act === "close-hint") {
     closeHint();
@@ -852,17 +1160,17 @@ window.addEventListener("resize", () => {
 window.addEventListener("orientationchange", () => setTimeout(() => game && layoutBoard(), 120));
 window.addEventListener("hashchange", route);
 
+// 离开页面（切后台）时把倒计时挂起，回来再续上，避免后台把时间耗光
+document.addEventListener("visibilitychange", () => {
+  if (!game || game.board.done || tut) return;
+  if (document.hidden) stopClock();
+  else if (!app.querySelector(".overlay")) startClock();
+});
+
 // iOS Safari 双指 / 双击缩放的最后一层兜底：连点棋盘也不会把画面放大
 ["gesturestart", "gesturechange", "gestureend"].forEach((ev) =>
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
 );
 document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
-
-// 棋盘事件在每次进入关卡时重新绑定（DOM 已换）
-const origPlay = screenPlay;
-screenPlay = function (id, opts) {
-  origPlay(id, opts);
-  bindBoard();
-};
 
 route();

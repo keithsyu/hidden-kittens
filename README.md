@@ -9,17 +9,61 @@
 ## 目录
 
 ```
-index.html              入口
-assets/app.js           界面与交互
-assets/engine.js        规则、配色、提示推导
-assets/levels.js        100 关数据（由 tools/build_ladder.py + gen10.py 生成）
-assets/store.js         存档 v3（进度 / 金币 / 皮肤 / 教程）
-assets/ads.js           triggerRewardedAd 模拟激励广告
-assets/capy.css         设计系统
-public/assets/theme/    棋子、爱心、弹窗、主视觉 PNG
-tools/validate-levels.mjs  独立关卡校验（唯一解 + 逻辑深度）
-legacy/                 旧「找小猫」版本的打包产物，仅作对照
+index.html                入口
+src/core/                 纯游戏逻辑（不碰 DOM / 存储，可直接搬进小游戏）
+  levels.js               100 关数据（tools/build_ladder.py + gen10.py 生成）
+  rules.js                行/列/区/八邻规则、区域与解法索引
+  board.js                棋盘状态机：落子、红叉、草稿、温泉水面、爱心、倒计时
+  economy.js              体力 / 金币 / 计时 / 奖励的全部常量与计算
+  save.js                 存档结构、版本迁移、解锁推导
+  colors.js               莫兰迪调色板 + 相邻色差最大化
+  hints.js                约束传播推理（提示 / 划叉解释）
+  solver.js               唯一解校验（逐行回溯，最多数到 2 个解）
+  index.js                统一出口
+src/adapters/             平台适配层（换平台只动这里）
+  storage.js              storageAdapter：网页 localStorage → 小游戏 wx/tt.setStorageSync
+  ads.js                  adAdapter：网页 3 秒模拟激励视频 → 小游戏激励视频 SDK
+assets/app.js             界面与交互（只做渲染 + 事件 + 调 core / adapter）
+assets/store.js           会话存档：读 storageAdapter、写 core 的存档结构
+assets/capy.css           设计系统
+public/assets/theme/      棋子、爱心、弹窗、主视觉 PNG
+tools/validate-levels.mjs 独立关卡校验（唯一解 + 逻辑深度）
+tools/test-core.mjs       core 纯逻辑自测（体力 / 状态机 / 存档迁移 / 唯一解）
+legacy/                   旧「找小猫」版本的打包产物，仅作对照
 ```
+
+## 移植到微信 / 抖音小游戏
+
+规则和数值全在 `src/core/`，目录内**没有任何** `document` / `window` / `localStorage` 引用：
+
+```bash
+grep -rn "document\|window\|localStorage" src/core/   # 只应命中注释
+```
+
+需要替换的只有两个适配文件：
+
+- `src/adapters/storage.js`：把 `webDriver()` 换成 `wx.setStorageSync` / `tt.setStorageSync`（文件顶部有示例）
+- `src/adapters/ads.js`：把 `showWebAd()` 换成 `wx.createRewardedVideoAd` 的 `show/onClose`（文件顶部有示例）
+
+`assets/app.js` 是网页专属渲染层，小游戏侧要另写一套 canvas 渲染，但棋盘状态、经济结算、存档结构可以原样复用。
+
+## 体力 / 金币 / 计时
+
+| 项 | 规则 |
+|---|---|
+| 体力上限 | 30 ⚡，每分钟自动回 1，按离线时间戳补算 |
+| 进关 / 重开 | 3 ⚡ |
+| 局内生命 | 3 ❤️；正式模式放错位置 → 该格打**红色不可消除的 ×**、扣 1 心、提示「这里没有人哦」 |
+| 倒计时 | 简单 120s / 正常 180s / 困难 240s |
+| 复活 | 看广告满血 或 120 金币 |
+| 续时 | 看广告 +60s 或 80 金币 +60s |
+| 牛奶 | 40 金币 +15 ⚡，或看广告免费喝 |
+| 广告金币 | 看一次 +50 金币 |
+| 通关奖励 | 简单 +15 / 正常 +20 / 困难 +35 |
+
+放对一只水豚后，该色块内其余格子自动变成**温泉水面**（CSS 渐变波纹 + 热气动画，后续可换贴图）并锁定。
+
+存档 key `capy-onsen-v4`，实时保存已通关关卡、金币、体力与恢复时间戳、皮肤，以及当前这一局的落子 / 红叉 / 草稿 / 剩余时间 / 剩余心数；回到首页可「继续闯关」直接接上。旧 `capy-onsen-v3` 与 `gemao-v1` 会自动迁移。
 
 ## 本地预览
 
@@ -28,10 +72,13 @@ python -m http.server 8123
 # http://127.0.0.1:8123/
 ```
 
-## 关卡校验
+## 自测
 
 ```bash
-node tools/validate-levels.mjs
+node tools/test-core.mjs        # core 纯逻辑：体力、落子、红叉、存档迁移、唯一解
+node tools/validate-levels.mjs  # 100 关：唯一解 / 同构 / 难度波浪 / 每组同尺寸
 ```
 
 校验唯一解、同构重复、每组难度位置、每组四关同尺寸，以及「简单/正常 = 纯逻辑可解（0 步假设）、困难 ≤ 1 步假设」。
+
+界面回归（Playwright + 本机 Chrome）的脚本放在工作区 `tools/` 下，不随仓库发布。
