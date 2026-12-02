@@ -1,0 +1,717 @@
+// 水豚泡汤 · 界面层（原生 ES 模块，无构建）
+import { LEVELS } from "./levels.js";
+import * as E from "./engine.js";
+import * as S from "./store.js";
+import { triggerRewardedAd } from "./ads.js";
+
+const ART = "./public/assets/theme/";
+const app = document.getElementById("app");
+const byId = new Map(LEVELS.map((l) => [l.id, l]));
+const TUTORIAL_ID = "001";
+
+let game = null;
+let tut = null;
+let lastTap = { i: -1, t: 0 };
+let drag = null;
+let toastTimer = 0;
+let tutPending = false;
+
+const pad = (n) => String(n).padStart(3, "0");
+const skinFile = () => (S.SKINS.find((s) => s.id === S.get().skin) || S.SKINS[0]).file;
+const fmt = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/* ------------------------------ 首页 ------------------------------ */
+function screenHome() {
+  game = null;
+  tut = null;
+  const done = S.clearedCount();
+  app.innerHTML = `
+    <div class="screen home">
+      <div class="brand">CAPYBARA ONSEN</div>
+      <img class="hero" src="${ART}home-hero.png" alt="水豚泡汤" />
+      <h1>水豚<span>泡汤</span></h1>
+      <p class="desc">一人一池 · <b>怕挤别挨着</b></p>
+      <p class="desc">每行、每列、每块温泉池，只泡 1 只水豚</p>
+      <div class="spacer"></div>
+      <button class="btn" data-act="start">开 始 泡 汤</button>
+      <div class="row2">
+        <button class="mini" data-act="skins"><img src="${ART}btn-skin-shop.png" alt="" />皮肤衣柜</button>
+        <button class="mini" data-act="levels">选 关</button>
+      </div>
+      <div class="meta">已通关 ${done} / 100 · 金币 ${S.get().coins}</div>
+    </div>`;
+}
+
+/* ------------------------------ 选关 ------------------------------ */
+function screenLevels() {
+  game = null;
+  const cleared = S.get().cleared;
+  const waves = [];
+  for (let i = 0; i < LEVELS.length; i += 4) waves.push(LEVELS.slice(i, i + 4));
+  app.innerHTML = `
+    <div class="screen">
+      <div class="head">
+        <button class="icon-btn" data-act="home">‹</button>
+        <h2>选 关</h2>
+        <div class="sub">已通关 ${S.clearedCount()} / 100</div>
+      </div>
+      <div class="levels">
+        ${waves
+          .map(
+            (w, wi) => `
+          <div class="wave"><span class="tag">第 ${wi + 1} 组</span><span class="rule"></span></div>
+          <div class="grid-lv">
+            ${w
+              .map(
+                (lv) => `
+              <button class="lv-btn ${lv.difficulty === "困难" ? "hard" : ""} ${
+                  cleared[lv.id] ? "done" : ""
+                }" data-act="open" data-id="${lv.id}">
+                <span class="n">${Number(lv.id)}</span>
+                <span class="d">${lv.difficulty}</span>
+              </button>`
+              )
+              .join("")}
+          </div>`
+          )
+          .join("")}
+      </div>
+    </div>`;
+}
+
+/* ------------------------------ 棋盘 ------------------------------ */
+function screenPlay(id, { tutorial = false } = {}) {
+  const level = byId.get(id) || LEVELS[0];
+  const idx = LEVELS.indexOf(level);
+  game = {
+    level,
+    cats: new Set(),
+    marks: new Set(),
+    drafts: new Set(),
+    hearts: 3,
+    hypo: false,
+    done: false,
+    t0: Date.now(),
+    freeHint: S.hasFreeHint(level.id),
+  };
+  app.innerHTML = `
+    <div class="screen play">
+      <div class="topbar">
+        <button class="icon-btn" data-act="back">‹</button>
+        <div class="title">第 ${idx + 1} 关 · ${level.size}×${level.size}</div>
+        <div class="grow"></div>
+        <div class="hearts" data-hearts></div>
+        <button class="icon-btn" data-act="rules" aria-label="玩法">?</button>
+      </div>
+      <div class="notice">
+        <div class="rule-line">每行 · 每列 · 每块，只留 <b>1 只</b> 水豚</div>
+        <div class="status"><span>${level.name} · ${level.difficulty}</span><span data-prog></span></div>
+      </div>
+      <div class="board-wrap">
+        <div class="board">
+          <div class="grid" data-grid></div>
+          <svg class="lines" data-lines></svg>
+        </div>
+      </div>
+      <div class="dock">
+        <button data-act="clear">清除<span class="k">清标记</span></button>
+        <button data-act="hint">提示<span class="k" data-hint-cost></span></button>
+        <button data-act="reveal">额外提示<span class="k">看广告</span></button>
+        <button data-act="hypo">假设<span class="k">草稿不扣心</span></button>
+      </div>
+      <div class="toast" data-toast></div>
+    </div>`;
+
+  buildBoard();
+  layoutBoard();
+  paintAll();
+  if (tutorial) startTutorial();
+}
+
+function buildBoard() {
+  const { level } = game;
+  const n = level.size;
+  const colors = E.assignColors(n, level.regions);
+  const grid = app.querySelector("[data-grid]");
+  grid.innerHTML = level.regions
+    .map(
+      (g, i) =>
+        `<div class="cell" data-i="${i}" style="background:${colors.get(g)}"></div>`
+    )
+    .join("");
+  grid.style.gridTemplateColumns = `repeat(${n}, var(--cell))`;
+}
+
+function layoutBoard() {
+  if (!game) return;
+  const { level } = game;
+  const n = level.size;
+  const wrap = app.querySelector(".board-wrap");
+  const board = app.querySelector(".board");
+  if (!wrap || !board) return;
+  const w = wrap.clientWidth - 32;
+  const h = wrap.clientHeight - 12;
+  // 关键：格子尺寸只由棋盘可用区域决定，提示卡开合、标记多少都不会改动它。
+  const cell = Math.max(24, Math.min(Math.floor(w / n), Math.floor(h / n)));
+  board.style.setProperty("--cell", `${cell}px`);
+  board.style.width = `${cell * n}px`;
+  board.style.height = `${cell * n}px`;
+
+  const paths = [];
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const i = r * n + c;
+      const x = c * cell, y = r * cell;
+      if (c + 1 < n && level.regions[i] !== level.regions[i + 1]) paths.push(`M${x + cell} ${y}V${y + cell}`);
+      if (r + 1 < n && level.regions[i] !== level.regions[i + n]) paths.push(`M${x} ${y + cell}H${x + cell}`);
+    }
+  }
+  const size = cell * n;
+  const svg = app.querySelector("[data-lines]");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  svg.innerHTML = `<path d="${paths.join("")}" fill="none" stroke="#FFFBF2" stroke-width="${Math.max(
+    3,
+    Math.round(cell * 0.075)
+  )}" stroke-linecap="round"/>`;
+}
+
+function cellAt(i) {
+  const grid = app.querySelector("[data-grid]");
+  return grid ? grid.children[i] : null;
+}
+
+function paintCell(i) {
+  const el = cellAt(i);
+  if (!el) return;
+  if (game.cats.has(i)) el.innerHTML = `<img class="piece" src="${ART}${skinFile()}" alt="" />`;
+  else if (game.drafts.has(i)) el.innerHTML = `<img class="draft" src="${ART}draft-dot.png" alt="" />`;
+  else if (game.marks.has(i)) el.innerHTML = `<span class="x"></span>`;
+  else el.innerHTML = "";
+}
+
+function paintAll() {
+  const n = game.level.size;
+  for (let i = 0; i < n * n; i++) paintCell(i);
+  const hearts = app.querySelector("[data-hearts]");
+  if (hearts) {
+    hearts.innerHTML = Array.from({ length: 3 })
+      .map((_, k) => `<img src="${ART}${k < game.hearts ? "heart-full" : "heart-empty"}.png" alt="" />`)
+      .join("");
+  }
+  const prog = app.querySelector("[data-prog]");
+  if (prog) prog.textContent = `${game.cats.size} / ${n} 只`;
+  const hintCost = app.querySelector("[data-hint-cost]");
+  if (hintCost) hintCost.textContent = game.freeHint ? "本关免费 1 次" : "看广告";
+  const hypoBtn = app.querySelector('[data-act="hypo"]');
+  if (hypoBtn) hypoBtn.classList.toggle("on", game.hypo);
+  const notice = app.querySelector(".rule-line");
+  if (notice) {
+    notice.innerHTML = game.hypo
+      ? `假设模式：点格子放<em>草稿</em>，不判对错、不扣爱心`
+      : `每行 · 每列 · 每块，只留 <b>1 只</b> 水豚`;
+  }
+}
+
+/* ------------------------------ 交互 ------------------------------ */
+function toast(msg) {
+  const el = app.querySelector("[data-toast]");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("on"), 1500);
+}
+
+function toggleMark(i) {
+  if (game.cats.has(i)) return;
+  game.drafts.delete(i);
+  if (game.marks.has(i)) game.marks.delete(i);
+  else game.marks.add(i);
+  paintCell(i);
+}
+
+function toggleDraft(i) {
+  if (game.cats.has(i)) return;
+  game.marks.delete(i);
+  if (game.drafts.has(i)) game.drafts.delete(i);
+  else game.drafts.add(i);
+  paintCell(i);
+}
+
+function placeCat(i) {
+  if (game.done) return;
+  if (game.cats.has(i)) {
+    game.cats.delete(i);
+    paintCell(i);
+    paintAll();
+    return;
+  }
+  game.marks.delete(i);
+  game.drafts.delete(i);
+  const why = E.conflictOf(game.level, game.cats, i);
+  if (why) {
+    game.hearts -= 1;
+    const el = cellAt(i);
+    el.classList.add("shake");
+    setTimeout(() => el.classList.remove("shake"), 340);
+    paintCell(i);
+    paintAll();
+    toast(
+      why === "near"
+        ? "挨太近啦，八向都不能相邻"
+        : why === "row"
+        ? "这一行已经有水豚了"
+        : why === "col"
+        ? "这一列已经有水豚了"
+        : "这块温泉池已经有水豚了"
+    );
+    if (game.hearts <= 0) setTimeout(showRevive, 380);
+    return;
+  }
+  game.cats.add(i);
+  paintCell(i);
+  paintAll();
+  if (E.isSolved(game.level, game.cats)) win();
+}
+
+function tap(i) {
+  if (!game || game.done) return;
+  if (game.hypo) {
+    toggleDraft(i);
+    return;
+  }
+  toggleMark(i);
+  const now = Date.now();
+  if (lastTap.i === i && now - lastTap.t < 320) {
+    lastTap = { i: -1, t: 0 };
+    game.marks.delete(i);
+    placeCat(i);
+  } else {
+    lastTap = { i, t: now };
+  }
+}
+
+function bindBoard() {
+  const grid = app.querySelector("[data-grid]");
+  if (!grid) return;
+  grid.addEventListener("pointerdown", (e) => {
+    const cell = e.target.closest(".cell");
+    if (!cell || !game || game.done) return;
+    drag = { start: Number(cell.dataset.i), moved: false };
+  });
+  grid.addEventListener("pointermove", (e) => {
+    if (!drag || !game) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = el && el.closest ? el.closest(".cell") : null;
+    if (!cell) return;
+    const i = Number(cell.dataset.i);
+    if (i !== drag.start) drag.moved = true;
+    if (!drag.moved) return;
+    if (game.hypo) {
+      if (!game.drafts.has(i) && !game.cats.has(i)) {
+        game.marks.delete(i);
+        game.drafts.add(i);
+        paintCell(i);
+      }
+    } else if (!game.marks.has(i) && !game.cats.has(i)) {
+      game.drafts.delete(i);
+      game.marks.add(i);
+      paintCell(i);
+    }
+  });
+  grid.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    const i = drag.start;
+    drag = null;
+    if (!moved) tap(i);
+  });
+  grid.addEventListener("pointercancel", () => {
+    drag = null;
+  });
+}
+
+/* ------------------------------ 提示 ------------------------------ */
+function showHint(title, body) {
+  app.querySelectorAll(".hint-card").forEach((n) => n.remove());
+  const el = document.createElement("div");
+  el.className = "hint-card";
+  el.innerHTML = `
+    <div class="hc-head"><b>${title}</b><button class="close" data-act="close-hint">×</button></div>
+    <div class="hc-body">${body}</div>`;
+  app.querySelector(".screen").appendChild(el);
+}
+
+function closeHint() {
+  app.querySelectorAll(".hint-card").forEach((n) => n.remove());
+}
+
+function doHint() {
+  const d = E.deduce(game.level, game.cats, game.marks);
+  if (!d || d.dead) {
+    doReveal();
+    return;
+  }
+  if (d.cat) {
+    game.cats.add(d.cell);
+    game.marks.delete(d.cell);
+    paintCell(d.cell);
+    paintAll();
+    showHint(
+      "这一格可以确定",
+      `<p>把已经泡上的水豚排除掉，这一格<b>只剩它</b>能泡。</p><p>先放上去，再顺着它把八邻划掉。</p>`
+    );
+    if (E.isSolved(game.level, game.cats)) win();
+  } else {
+    game.marks.add(d.cell);
+    game.drafts.delete(d.cell);
+    paintCell(d.cell);
+    showHint("先划掉这一格", `<p>${E.explain(game.level, game.cats, d.cell)}</p>`);
+  }
+}
+
+function doReveal() {
+  const i = E.nextCat(game.level, game.cats);
+  if (i < 0) return;
+  game.marks.delete(i);
+  game.drafts.delete(i);
+  game.cats.add(i);
+  paintCell(i);
+  paintAll();
+  showHint("标出一只", `<p>这一只是对的：<em>第 ${Math.floor(i / game.level.size) + 1} 行，第 ${
+    (i % game.level.size) + 1
+  } 列</em>。剩下的用排除法慢慢来。</p>`);
+  if (E.isSolved(game.level, game.cats)) win();
+}
+
+function useHint() {
+  if (game.freeHint) {
+    game.freeHint = false;
+    S.useFreeHint(game.level.id);
+    paintAll();
+    doHint();
+    return;
+  }
+  askAd("hint", "看一段广告，换一次提示？", () => {
+    doHint();
+  });
+}
+
+function useReveal() {
+  askAd("reveal", "看一段广告，直接标出 1 只水豚？", () => doReveal());
+}
+
+/* ------------------------------ 弹窗 ------------------------------ */
+function closeOverlays() {
+  app.querySelectorAll(".overlay:not([data-ad])").forEach((n) => n.remove());
+}
+
+function modal(html, opts = {}) {
+  closeOverlays();
+  const el = document.createElement("div");
+  el.className = "overlay";
+  el.dataset.modal = opts.name || "modal";
+  el.innerHTML = `<div class="card">${html}</div>`;
+  if (opts.dismiss !== false) {
+    el.addEventListener("click", (e) => {
+      if (e.target === el) closeOverlays();
+    });
+  }
+  app.appendChild(el);
+  return el;
+}
+
+function askAd(scene, text, onOk) {
+  const el = modal(
+    `<h3>${text}</h3>
+     <p>网页测试阶段用 1.5 秒模拟激励视频<br>不会真的联网，也不会扣费</p>
+     <button class="cta" data-act="ad-ok">看 广 告</button>
+     <div class="sub-actions"><button data-act="close">先不用</button></div>`,
+    { name: "ask-ad", dismiss: true }
+  );
+  el.querySelector('[data-act="ad-ok"]').addEventListener("click", () => {
+    closeOverlays();
+    triggerRewardedAd(scene, onOk);
+  });
+  el.querySelector('[data-act="close"]').addEventListener("click", closeOverlays);
+}
+
+function showRevive() {
+  const el = modal(
+    `<img class="art" src="${ART}modal-revive.png" alt="" />
+     <h3>水豚被挤出池子啦</h3>
+     <p>爱心用完了，不过汤还热着。<br>看一小段广告就能满血继续这一关。</p>
+     <button class="cta" data-act="revive">看广告 · 满血复活</button>
+     <div class="sub-actions">
+       <button data-act="quit">先回首页</button>
+     </div>
+     <div class="tiny">本关进度会保留到复活后</div>`,
+    { name: "revive", dismiss: false }
+  );
+  el.querySelector('[data-act="revive"]').addEventListener("click", () => {
+    closeOverlays();
+    triggerRewardedAd("revive", () => {
+      game.hearts = 3;
+      paintAll();
+      toast("满血复活，继续泡汤");
+    });
+  });
+  el.querySelector('[data-act="quit"]').addEventListener("click", () => {
+    closeOverlays();
+    location.hash = "#/home";
+  });
+}
+
+function win() {
+  if (game.done) return;
+  game.done = true;
+  const id = game.level.id;
+  const fresh = S.markCleared(id, Date.now() - game.t0);
+  const idx = LEVELS.indexOf(game.level);
+  const isLast = idx >= LEVELS.length - 1;
+  const next = LEVELS[Math.min(idx + 1, LEVELS.length - 1)].id;
+  const el = modal(
+    `<img class="art" src="${ART}modal-victory.png" alt="" />
+     <h3>泡汤完成！</h3>
+     <p>${game.level.name} · 用时 ${fmt(Date.now() - game.t0)}${fresh ? " · 金币 +20" : ""}</p>
+     <button class="cta" data-act="next">${isLast ? "回到选关" : "下一关"}</button>
+     <div class="sub-actions">
+       <button data-act="again">再玩一次</button>
+       <button data-act="pick">选关</button>
+     </div>`,
+    { name: "victory", dismiss: false }
+  );
+  el.querySelector('[data-act="next"]').addEventListener("click", () => {
+    closeOverlays();
+    location.hash = isLast ? "#/levels" : `#/play/${next}`;
+  });
+  el.querySelector('[data-act="again"]').addEventListener("click", () => {
+    closeOverlays();
+    screenPlay(id);
+  });
+  el.querySelector('[data-act="pick"]').addEventListener("click", () => {
+    closeOverlays();
+    location.hash = "#/levels";
+  });
+}
+
+/* ------------------------------ 皮肤衣柜 ------------------------------ */
+function openSkins() {
+  const s = S.get();
+  const rows = S.SKINS.map((sk) => {
+    const owned = !!s.unlocked[sk.id];
+    const on = s.skin === sk.id;
+    return `
+      <div class="skin ${on ? "on" : ""}">
+        <div class="thumb"><img src="${ART}${sk.file}" alt="" /></div>
+        <div class="info">
+          <b>${sk.name}</b>
+          <p>${sk.desc}</p>
+        </div>
+        <div class="act">
+          ${
+            owned
+              ? on
+                ? `<span class="tagline">使用中</span>`
+                : `<button class="primary" data-act="wear" data-skin="${sk.id}">换上</button>`
+              : `<button data-act="ad-skin" data-skin="${sk.id}">看广告</button>
+                 <button data-act="buy-skin" data-skin="${sk.id}">${sk.price} 金币</button>`
+          }
+        </div>
+      </div>`;
+  }).join("");
+
+  closeOverlays();
+  const el = document.createElement("div");
+  el.className = "overlay";
+  el.dataset.modal = "skins";
+  el.innerHTML = `
+    <div class="sheet">
+      <div class="sh-head"><b>皮肤衣柜</b><span class="coins">金币 ${s.coins}</span><button class="close" data-act="close">×</button></div>
+      <div class="sh-sub">解锁后，棋盘上的水豚会立刻换装</div>
+      <div class="skins">${rows}</div>
+    </div>`;
+  el.addEventListener("click", (e) => {
+    if (e.target === el || e.target.closest('[data-act="close"]')) closeOverlays();
+  });
+  el.addEventListener("click", (e) => {
+    const wear = e.target.closest('[data-act="wear"]');
+    const ad = e.target.closest('[data-act="ad-skin"]');
+    const buy = e.target.closest('[data-act="buy-skin"]');
+    if (wear) {
+      S.setSkin(wear.dataset.skin);
+      openSkins();
+    } else if (ad) {
+      const id = ad.dataset.skin;
+      closeOverlays();
+      triggerRewardedAd("skin", () => {
+        S.unlock(id);
+        S.setSkin(id);
+        openSkins();
+        toast("换装成功，去棋盘上看看");
+      });
+    } else if (buy) {
+      const id = buy.dataset.skin;
+      const sk = S.SKINS.find((x) => x.id === id);
+      if (S.spendCoins(sk.price)) {
+        S.unlock(id);
+        S.setSkin(id);
+        openSkins();
+      } else {
+        toast("金币不够，通关或看广告都能攒");
+      }
+    }
+  });
+  app.appendChild(el);
+}
+
+/* ------------------------------ 教程 ------------------------------ */
+function startTutorial() {
+  tut = { step: 1 };
+  renderTutorial();
+}
+
+function tutorialCells(step) {
+  const n = game.level.size;
+  if (step === 1) {
+    const row = Array.from({ length: n }, (_, c) => c);
+    const reg = game.level.regions
+      .map((g, i) => (g === game.level.regions[0] ? i : -1))
+      .filter((i) => i >= 0);
+    return [...new Set([...row, ...reg])];
+  }
+  if (step === 2) {
+    const center = Math.floor(n / 2) * n + Math.floor(n / 2);
+    return [center, ...E.neighbors(n)[center]];
+  }
+  return [];
+}
+
+function renderTutorial() {
+  app.querySelectorAll(".tut-card").forEach((n) => n.remove());
+  const grid = app.querySelector("[data-grid]");
+  if (!grid || !tut) return;
+  const cells = tutorialCells(tut.step);
+  grid.classList.add("tut");
+  [...grid.children].forEach((c) => c.classList.remove("lit"));
+  cells.forEach((i) => grid.children[i] && grid.children[i].classList.add("lit"));
+  const hypo = app.querySelector('[data-act="hypo"]');
+  if (hypo) hypo.classList.toggle("lit", tut.step === 3);
+
+  const copy = {
+    1: ["每行每列每池，只泡 1 只水豚。", "先看这一行，再看这块同色温泉池。"],
+    2: ["水豚怕挤，上下左右斜角都不能挨着。", "按住格子滑一下，可以连续划叉。"],
+    3: ["拿不准就点假设，草稿不扣爱心。", "试错了随时清除，双击才算正式落子。"],
+  }[tut.step];
+
+  const card = document.createElement("div");
+  card.className = "tut-card";
+  card.innerHTML = `
+    <div class="txt">${copy[0]}<i>${copy[1]}</i></div>
+    <button data-act="tut-next">${tut.step === 3 ? "开始泡汤" : "知道了"}</button>`;
+  app.querySelector(".screen").appendChild(card);
+}
+
+function nextTutorial() {
+  if (!tut) return;
+  if (tut.step < 3) {
+    tut.step += 1;
+    renderTutorial();
+    return;
+  }
+  const grid = app.querySelector("[data-grid]");
+  if (grid) grid.classList.remove("tut");
+  app.querySelectorAll(".cell.lit").forEach((c) => c.classList.remove("lit"));
+  const hypo = app.querySelector('[data-act="hypo"]');
+  if (hypo) hypo.classList.remove("lit");
+  app.querySelectorAll(".tut-card").forEach((n) => n.remove());
+  tut = null;
+  S.finishTutorial();
+  toast("教程结束，开始泡汤");
+}
+
+/* ------------------------------ 路由 ------------------------------ */
+function route() {
+  closeOverlays();
+  app.querySelectorAll(".hint-card").forEach((n) => n.remove());
+  const hash = location.hash.replace(/^#/, "") || "/home";
+  if (hash.startsWith("/play/")) {
+    const id = pad(hash.slice(6));
+    screenPlay(id, { tutorial: tutPending && id === TUTORIAL_ID });
+    tutPending = false;
+    return;
+  }
+  if (hash === "/levels") return screenLevels();
+  screenHome();
+}
+
+app.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  if (act === "start") {
+    if (!S.tutorialDone()) {
+      // 教程固定在第 1 关，只演示，不写通关
+      tutPending = true;
+      location.hash = `#/play/${TUTORIAL_ID}`;
+    } else {
+      location.hash = `#/play/${S.nextLevelId()}`;
+    }
+  } else if (act === "levels") {
+    location.hash = "#/levels";
+  } else if (act === "home" || act === "back") {
+    location.hash = "#/home";
+  } else if (act === "open") {
+    location.hash = `#/play/${btn.dataset.id}`;
+  } else if (act === "skins") {
+    openSkins();
+  } else if (act === "clear") {
+    if (!game) return;
+    game.marks.clear();
+    game.drafts.clear();
+    paintAll();
+    toast("标记都清干净了");
+  } else if (act === "hint") {
+    if (game && !game.done) useHint();
+  } else if (act === "reveal") {
+    if (game && !game.done) useReveal();
+  } else if (act === "hypo") {
+    if (!game || game.done) return;
+    game.hypo = !game.hypo;
+    paintAll();
+    toast(game.hypo ? "假设模式：只做草稿，不判对错" : "回到正式模式，双击落子");
+  } else if (act === "rules") {
+    showHint(
+      "怎么泡？",
+      "<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只水豚。</p><p>水豚怕挤，<b>八向</b>相邻都不行。拿不准就点「假设」先做草稿。</p>"
+    );
+  } else if (act === "close-hint") {
+    closeHint();
+  } else if (act === "tut-next") {
+    nextTutorial();
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (game) {
+    layoutBoard();
+    const grid = app.querySelector("[data-grid]");
+    if (grid && tut) renderTutorial();
+  }
+});
+window.addEventListener("orientationchange", () => setTimeout(() => game && layoutBoard(), 120));
+window.addEventListener("hashchange", route);
+
+// 棋盘事件在每次进入关卡时重新绑定（DOM 已换）
+const origPlay = screenPlay;
+screenPlay = function (id, opts) {
+  origPlay(id, opts);
+  bindBoard();
+};
+
+route();
