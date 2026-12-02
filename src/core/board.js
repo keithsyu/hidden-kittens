@@ -5,7 +5,7 @@ import { MAX_HEARTS } from "./economy.js";
 
 /** 一次落子的结果类型 */
 export const PLACE = {
-  RIGHT: "right", // 放对了：该色块整块变温泉并锁定
+  RIGHT: "right", // 放对了：该色块其余格子锁住（water 里记着这些格子）
   WRONG: "wrong", // 放错了：打红叉、扣 1 颗心
   BLOCKED: "blocked", // 这一格不能再点（红叉 / 温泉 / 已结束）
   UNDO: "undo", // 收回一只（正常情况下不会发生，温泉区已锁）
@@ -21,7 +21,7 @@ export class Board {
     this.marks = new Set(); // 玩家自己划的叉
     this.drafts = new Set(); // 假设模式：虚线圆
     this.towels = new Set(); // 假设模式：毛巾
-    this.water = new Set(); // 已解决色块里的温泉格子，自动锁定
+    this.water = new Set(); // 已解完色块中除动物外的格子；只用于锁定，不再改画法
     this.hearts = hearts;
     this.timeLeft = timeLeft;
     this.hypo = false;
@@ -80,12 +80,12 @@ export class Board {
     return this.reds.has(i);
   }
 
-  /** 红叉、温泉水面、已经结算的盘面：都不再接受点击 */
+  /** 红叉、已解色块里的锁定格、已经结算的盘面：都不再接受点击 */
   isLocked(i) {
     return this.done || this.reds.has(i) || this.water.has(i);
   }
 
-  /** 正式落子：对 → 整块变温泉；错 → 红叉 + 扣心 */
+  /** 正式落子：对 → 同色块其余格子锁进 water；错 → 红叉 + 扣心 */
   place(i) {
     if (this.done) return { kind: PLACE.BLOCKED };
     if (this.reds.has(i) || this.water.has(i)) return { kind: PLACE.BLOCKED };
@@ -185,7 +185,7 @@ export class Board {
     return this.hearts;
   }
 
-  /** 把某个色块里除了水豚之外的所有格子变成温泉（供外部/存档修复用） */
+  /** 把某个色块里除了动物之外的所有格子登记为已解（供外部/存档修复用） */
   floodRegion(i) {
     const g = this.level.regions[i];
     for (const j of regionCellsOf(this.level, i)) {

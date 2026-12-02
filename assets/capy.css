@@ -521,16 +521,16 @@ img { display: block; -webkit-user-drag: none; }
 .cell .x.red::before, .cell .x.red::after { height: 2.6px; background: #d05a45; }
 .cell .x.red { filter: drop-shadow(0 1px 2px rgba(208, 90, 69, 0.22)); }
 
-/* 已解决的色块：其余格子变成温泉水面并锁定。
-   底是 tile-onsen-water.png（256×256 无缝贴图）。贴图按 2×2 格铺一张，
-   每格只显示四分之一，靠行列奇偶错开 background-position，
-   这样整片水面是连续的一张纹理，而不是每格盖一个相同的印章。
-   行列错位由 paintCell 内联写入。 */
+/* 已解完的区块：
+   1) 动物自己那一格 —— 铺 tile-onsen-water.png，看起来是泡在水里；
+   2) 同区块其余格子 —— 保留原本的区块颜色，只盖一个很淡的 × 并上锁。
+      早期做法是把整块都换成蓝绿水面，结果丢掉了色块辨识度，
+      相邻的蓝/绿区块会混在一起反而更难做题。 */
 .cell.water {
   pointer-events: none;
   background-color: #cfe5e3;
   background-image: url("../public/assets/theme/tile-onsen-water.png");
-  background-size: 200% 200%;
+  background-size: 100% 100%;
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
@@ -540,13 +540,15 @@ img { display: block; -webkit-user-drag: none; }
   background: radial-gradient(circle, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 70%);
   filter: blur(4px);
   animation: steam 5.6s ease-in-out infinite;
-  animation-delay: var(--steam-delay, 0s);
 }
 @keyframes steam {
   0% { opacity: 0; transform: translate(-50%, 8px) scale(0.7); }
   35% { opacity: 0.5; }
   100% { opacity: 0; transform: translate(-50%, -20px) scale(1.3); }
 }
+/* 已解区块里剩下的格子：极淡的 ×，示意“这格不用管了”，不抢颜色 */
+.cell .x.done { width: 26%; height: 26%; opacity: 0.26; }
+.cell .x.done::before, .cell .x.done::after { height: 2px; }
 .cell.locked { pointer-events: none; }
 
 
