@@ -164,6 +164,11 @@ img { display: block; -webkit-user-drag: none; }
 .cell {
   position: relative; display: flex; align-items: center; justify-content: center;
   width: var(--cell); height: var(--cell); touch-action: none;
+  /* 每格右侧/下方各 1px 细白线：格子有网格感，又不会抢区域粗缝 */
+  background-image:
+    linear-gradient(to right, rgba(255, 251, 242, 0) calc(100% - 1px), rgba(255, 251, 242, 0.9) calc(100% - 1px)),
+    linear-gradient(to bottom, rgba(255, 251, 242, 0) calc(100% - 1px), rgba(255, 251, 242, 0.9) calc(100% - 1px));
+  background-repeat: no-repeat;
 }
 .cell .piece { width: 88%; height: 88%; object-fit: contain; animation: pop 0.18s ease; }
 @keyframes pop { from { transform: scale(0.72); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
@@ -302,13 +307,10 @@ img { display: block; -webkit-user-drag: none; }
 /* ---------------- 教程 ---------------- */
 .tut-dim { position: absolute; inset: 0; z-index: 30; background: rgba(74, 59, 50, 0.42); pointer-events: none; }
 .cell.lit { position: relative; z-index: 31; opacity: 1 !important; }
-.cell.lit::after {
-  content: ""; position: absolute; inset: 2px; border-radius: 8px;
-  box-shadow: 0 0 0 2px rgba(233, 165, 92, 0.85), 0 0 0 6px rgba(233, 165, 92, 0.18);
-  pointer-events: none;
-}
+/* 高亮格不再各画一圈，改由 .tut-outline 沿整块外沿走一条细线 */
+.tut-outline { position: absolute; inset: 0; pointer-events: none; z-index: 33; }
 .grid.tut .cell { opacity: 0.5; }
-.dock button.lit { z-index: 31; box-shadow: 0 0 0 3px rgba(233, 165, 92, 0.9); }
+.dock button.lit { z-index: 31; box-shadow: 0 0 0 2px rgba(233, 165, 92, 0.9), 0 0 0 5px rgba(233, 165, 92, 0.12); }
 .tut-card {
   position: absolute; left: 12px; right: 12px; top: calc(var(--topbar) + 8px); z-index: 32;
   background: var(--surface); border-radius: 16px; border: 1px solid var(--line);
