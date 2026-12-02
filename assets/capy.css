@@ -68,6 +68,25 @@ img { display: block; -webkit-user-drag: none; }
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
+/* 棋盘页背景：温泉插画压到很淡，只做环境感，不抢棋盘 */
+.screen.play { isolation: isolate; }
+.screen.play::before {
+  content: "";
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: url("../public/assets/theme/game-bg-onsen.png") center top / cover no-repeat;
+  opacity: 0.26;
+  /* 顶部压淡一点，别让竹叶抢了规则行和进度的字 */
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0, #000 168px);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0, #000 168px);
+}
+/* 背景之上、弹窗之下：内容统一抬一层，提示卡（35）与弹窗（50）仍在其上 */
+.screen.play > .topbar,
+.screen.play > .notice,
+.screen.play > .board-wrap,
+.screen.play > .dock {
+  position: relative; z-index: 1;
+}
+
 /* ---------------- 首页 ---------------- */
 .home {
   align-items: center;
@@ -78,6 +97,50 @@ img { display: block; -webkit-user-drag: none; }
 .hero { width: 100%; max-height: 40vh; object-fit: contain; margin-top: 4px; }
 /* 某张皮肤大图缺失时：用该皮肤的棋子图放大顶上，不回退成默认水豚 */
 .hero.pieceart { width: 54%; max-width: 232px; max-height: 26vh; margin: 4vh auto 0; }
+
+/* 首页主图：1×4 横排序列帧（4 帧各 800×800），换 background-position 逐帧切，
+   没有定时器、没有第二张图。四拍：闭眼微笑 → 睁眼眨 → 拨水 → 擦汗。 */
+.hero-sheet {
+  position: relative;
+  flex: none;
+  width: min(84vw, 320px);
+  aspect-ratio: 1 / 1;
+  margin-top: 4px;
+  /* 图片地址由 JS 内联写入：var() 里的相对 url 会按样式表目录解析，容易错 */
+  background-repeat: no-repeat;
+  background-size: 400% 100%;
+  background-position: 0% 0;
+  animation: heroFrames 7.2s infinite;
+}
+/* 每段都是硬切（起止同值），所以不靠 steps() 也能逐帧 */
+@keyframes heroFrames {
+  0%, 33.99% { background-position: 0% 0; }
+  34%, 51.99% { background-position: 33.3333% 0; }
+  52%, 75.99% { background-position: 66.6667% 0; }
+  76%, 100% { background-position: 100% 0; }
+}
+/* 主图上叠一层很淡的飘动热气，跟着帧动画一起呼吸 */
+.hero-sheet::after {
+  content: "";
+  position: absolute; left: 50%; top: 4%; width: 52%; height: 56%;
+  background:
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 72%) 16% 66% / 40% 44% no-repeat,
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 72%) 76% 52% / 34% 38% no-repeat;
+  filter: blur(7px);
+  opacity: 0;
+  pointer-events: none;
+  animation: heroSteam 6.4s ease-in-out infinite;
+}
+@keyframes heroSteam {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
+  30% { opacity: 0.5; }
+  70% { opacity: 0.34; }
+  100% { opacity: 0; transform: translate(-50%, -16px) scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-sheet, .hero-sheet::after { animation: none; }
+  .hero-sheet::after { opacity: 0.3; }
+}
 .home h1 { font-size: 30px; font-weight: 900; letter-spacing: 0.1em; margin-top: 2px; }
 .home h1 span { color: #e8955b; }
 .desc { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; margin-top: 8px; }
@@ -195,6 +258,8 @@ img { display: block; -webkit-user-drag: none; }
   position: relative; display: flex; align-items: center; justify-content: center;
   width: var(--cell); height: var(--cell); touch-action: none;
   border-radius: var(--tile-radius, 8px);
+  /* 区块色走 CSS 变量，水面才能用同一条 background-color 覆盖掉 */
+  background-color: var(--tint, #f3e8d6);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 /* 只在真正有鼠标的设备上做悬停浮起，触屏不做，避免点完还停在被放大的状态 */
@@ -376,6 +441,100 @@ img { display: block; -webkit-user-drag: none; }
 .ad-card .bar { width: 100%; height: 6px; border-radius: 999px; background: var(--soft); margin-top: 14px; overflow: hidden; }
 .ad-card .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.1s linear; }
 .ad-card .count { font-size: 10.5px; color: var(--muted-2); margin-top: 6px; letter-spacing: 0.06em; }
+
+
+/* ---------------- 体力 / 金币 / 计时（v4 新增） ---------------- */
+.home-top { width: 100%; display: flex; align-items: center; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 30px; padding: 0 10px; border-radius: 999px;
+  background: var(--chip); border: 1px solid var(--chip-line);
+  font-size: 11.5px; color: #b08052; font-weight: 700; white-space: nowrap;
+}
+.chip b { font-size: 12.5px; }
+.chip .st-max { font-size: 10px; color: var(--muted-2); }
+.chip.stamina i {
+  font-style: normal; font-size: 10px; color: var(--muted-2);
+  margin-left: 2px; font-variant-numeric: tabular-nums;
+}
+.chip.coins { margin-left: auto; }
+.chip.ad { color: #c07a3f; background: #fdeee0; border-color: #f0d3b4; }
+.chip.sm { height: 26px; padding: 0 8px; font-size: 11px; margin-left: auto; }
+.head .sub { margin-left: 8px; }
+.home-foot { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.milk {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 12px; border-radius: 12px;
+  background: var(--chip); border: 1px solid var(--chip-line);
+  font-size: 11.5px; color: #b08052; font-weight: 700;
+}
+.milk i { font-style: normal; font-size: 10px; color: #94a37e; }
+.milk-icon { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.home-foot .meta { margin: 0 0 0 auto; }
+.btn.resume { height: 58px; flex-direction: column; gap: 2px; }
+.btn.resume span { font-size: 15px; letter-spacing: 0.12em; }
+.btn.resume i {
+  font-style: normal; font-size: 10px; font-weight: 600;
+  letter-spacing: 0.04em; opacity: 0.88;
+}
+.timer {
+  flex: none; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+  color: #b08052; background: var(--chip); border: 1px solid var(--chip-line);
+  border-radius: 999px; padding: 3px 9px; letter-spacing: 0.04em;
+}
+.timer.warn {
+  color: #c9503d; background: #fdeee9; border-color: #f3cfc5;
+  animation: timerPulse 1s ease-in-out infinite;
+}
+@keyframes timerPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* 放错的格子：红色、不可消除的 × */
+.cell .x.red { width: 40%; height: 40%; opacity: 1; }
+.cell .x.red::before, .cell .x.red::after { height: 2.6px; background: #d05a45; }
+.cell .x.red { filter: drop-shadow(0 1px 2px rgba(208, 90, 69, 0.22)); }
+
+/* 已解决的色块：其余格子变成温泉水面并锁定。
+   底是 tile-onsen-water.png（256×256 无缝贴图）。贴图按 2×2 格铺一张，
+   每格只显示四分之一，靠行列奇偶错开 background-position，
+   这样整片水面是连续的一张纹理，而不是每格盖一个相同的印章。
+   行列错位由 paintCell 内联写入。 */
+.cell.water {
+  pointer-events: none;
+  background-color: #cfe5e3;
+  background-image: url("../public/assets/theme/tile-onsen-water.png");
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.cell.water::after {
+  content: ""; position: absolute; left: 50%; top: -8%; width: 36%; height: 48%;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 70%);
+  filter: blur(4px);
+  animation: steam 5.6s ease-in-out infinite;
+  animation-delay: var(--steam-delay, 0s);
+}
+@keyframes steam {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.7); }
+  35% { opacity: 0.5; }
+  100% { opacity: 0; transform: translate(-50%, -20px) scale(1.3); }
+}
+.cell.locked { pointer-events: none; }
+
+
+/* 未解锁关卡：降饱和度 + 同色系小锁 */
+.lv-btn.locked { background: #faf2e4; border-color: #f2e6d2; }
+.lv-btn.locked .n { color: #cbb79c; display: flex; align-items: center; justify-content: center; }
+.lv-btn.locked .n svg { display: block; }
+.lv-btn.locked .d { color: #cbb79c; }
+
+@media (max-width: 360px) {
+  .topbar { gap: 6px; }
+  .topbar .title { font-size: 12px; }
+  .timer { font-size: 11px; padding: 2px 7px; }
+  .hearts img { width: 16px; height: 16px; }
+  .chip { height: 28px; padding: 0 8px; font-size: 11px; }
+}
 
 @media (max-height: 700px) {
   :root { --notice: 76px; --rail: 132px; }
