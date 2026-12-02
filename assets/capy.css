@@ -68,16 +68,32 @@ img { display: block; -webkit-user-drag: none; }
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
-/* 棋盘页背景：温泉插画压到很淡，只做环境感，不抢棋盘 */
+/* 棋盘页背景：温泉插画压到很淡，只做环境感，不抢棋盘。
+   底边停在操作栏（清除/提示/额外提示/假设）上沿，插画不被那排盖住；
+   最后 70px 淡出，免得在操作栏边上留一道硬边。 */
 .screen.play { isolation: isolate; }
 .screen.play::before {
   content: "";
-  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  position: absolute;
+  inset: 0 0 calc(var(--dock) + env(safe-area-inset-bottom)) 0;
+  z-index: 0; pointer-events: none;
   background: url("../public/assets/theme/game-bg-onsen.png") center top / cover no-repeat;
   opacity: 0.26;
   /* 顶部压淡一点，别让竹叶抢了规则行和进度的字 */
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0, #000 168px);
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0, #000 168px);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.2) 0,
+    #000 168px,
+    #000 calc(100% - 70px),
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.2) 0,
+    #000 168px,
+    #000 calc(100% - 70px),
+    rgba(0, 0, 0, 0) 100%
+  );
 }
 /* 背景之上、弹窗之下：内容统一抬一层，提示卡（35）与弹窗（50）仍在其上 */
 .screen.play > .topbar,
