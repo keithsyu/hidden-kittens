@@ -161,4 +161,4 @@ node tools/check_intl.js all     # 四语布局、棋盘、教程、广告通道
 node tools/to_webp.js            # 大图 PNG → WebP
 ```
 
-`check_intl.js` 覆盖：四语首页 390/320 无溢出、10×10 棋盘与底栏、教程四步（第一步高亮整行 + 整列）、无 SDK 隐藏广告入口、`?mockAd=1` 发奖、Poki/CrazyGames 桩的 `gameplayStart/Stop` 成对性、语言自动识别与手动切换、零外部请求、无痕模式（localStorage 抛异常）、1280×720 / 1440×810 / 1920×1080 一屏放下。
+`check_intl.js` 覆盖：四语首页 390/320 无溢出、10×10 棋盘与底栏、教程五步（一行、一列分开高亮）、无 SDK 隐藏广告入口、`?mockAd=1` 发奖、Poki/CrazyGames 桩的 `gameplayStart/Stop` 成对性、语言自动识别与手动切换、零外部请求、无痕模式（localStorage 抛异常）、1280×720 / 1440×810 / 1920×1080 一屏放下。

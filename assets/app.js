@@ -32,8 +32,9 @@ const ART = "./public/assets/theme/";
 const app = document.getElementById("app");
 const byId = new Map(LEVELS.map((l) => [l.id, l]));
 const TUTORIAL_ID = "001";
-// 教程 4 步：行+列 → 同色池 → 八向相邻 → 假设模式
-const TUT_STEPS = 4;
+// 教程 5 步：一行 → 一列 → 同色池 → 八向相邻 → 假设模式
+// 行和列分开演示，各自单独高亮，不合成十字，免得看着像「一个 L 形区域」
+const TUT_STEPS = 5;
 
 let game = null;
 let tut = null;
@@ -1204,19 +1205,15 @@ function startTutorial() {
   renderTutorial();
 }
 
-// 教程高亮：1 行 + 列（十字）→ 同色池 → 八向邻居 → 假设模式
+// 教程高亮：一行 → 一列 → 同色池 → 八向邻居 → 假设模式
 function tutorialCells(step) {
   const n = game.level.size;
-  if (step === 1) {
-    // 第 0 行 ∪ 第 0 列：一眼看清「横着一行、竖着一列」各自只能有一只
-    const row = Array.from({ length: n }, (_, c) => c);
-    const col = Array.from({ length: n }, (_, r) => r * n);
-    return [...new Set([...row, ...col])];
-  }
-  if (step === 2) {
+  if (step === 1) return Array.from({ length: n }, (_, c) => c); // 第 0 行
+  if (step === 2) return Array.from({ length: n }, (_, r) => r * n); // 第 0 列
+  if (step === 3) {
     return game.level.regions.map((g, i) => (g === game.level.regions[0] ? i : -1)).filter((i) => i >= 0);
   }
-  if (step === 3) {
+  if (step === 4) {
     const center = Math.floor(n / 2) * n + Math.floor(n / 2);
     return [center, ...neighbors(n)[center]];
   }
