@@ -51,6 +51,7 @@ grep -rn "document\|window\|localStorage" src/core/   # 只应命中注释
 ## 声音
 
 - **BGM**：`public/assets/audio/bgm.mp3`，`loop` 循环，音量 0.4。手机浏览器不给自动播放，所以第一次 `pointerdown / touchstart / keydown` 时才 `AudioContext.resume()` 并起播，失败就等下一次手势——全程 `try/catch`，不会因为被拦而报错。
+- **曲目**：OpenTracks「usual feeling」（いつもの感じ），作曲 いまたく，https://opentracks.com/en/bgm/detail/8865。
 - **音效**：没有音频文件，全部由 Web Audio 现场合成，0 KB。配方在 `src/adapters/audio.js` 的 `RECIPES`：
   `tap_x`（短促木头「哒」）、`place_animal`（上滑水滴「啵」）、`error`（196→122Hz 低沉「咚」）、`win`（E5-G5-C6 上行三连）、`button`（气泡）。改音色只调频率/时长/增益这几个数，不用重新出素材。
 - **静音**：首页右上角与关卡顶栏各一个小喇叭，状态存 `capy-onsen-sound`（`"0"` 静音 / `"1"` 有声，不占存档版本），刷新后保持；静音时 BGM 暂停、音效直接不合成。
