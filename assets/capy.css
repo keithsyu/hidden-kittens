@@ -371,6 +371,14 @@ img { display: block; -webkit-user-drag: none; }
 }
 .hint-card .hc-body p + p { margin-top: 4px; }
 .hint-card .hc-body em { font-style: normal; color: #b08052; font-weight: 700; }
+/* 页脚署名：一条虚线分开，不抢正文 */
+.hint-card .hc-foot {
+  flex: none; margin-top: 8px; padding-top: 7px;
+  border-top: 1px dashed rgba(176, 143, 106, 0.24);
+  font-size: 10px; color: var(--muted-2); letter-spacing: 0.02em;
+}
+/* 带署名的卡片长高一点点，正文可视区不被页脚挤掉 */
+.hint-card.with-foot { max-height: calc(var(--rail) + 52px); }
 
 /* ---------------- 弹窗 / 抽屉 ---------------- */
 .overlay {

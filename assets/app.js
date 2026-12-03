@@ -651,13 +651,15 @@ function bindBoard() {
 }
 
 /* ------------------------------ 提示 ------------------------------ */
-function showHint(title, body) {
+// foot 是可选的页脚小字，目前只有「怎么泡？」用它挂 BGM 署名
+function showHint(title, body, foot = "") {
   app.querySelectorAll(".hint-card").forEach((n) => n.remove());
   const el = document.createElement("div");
-  el.className = "hint-card";
+  el.className = foot ? "hint-card with-foot" : "hint-card";
   el.innerHTML = `
     <div class="hc-head"><b>${title}</b><button class="close" data-act="close-hint">×</button></div>
-    <div class="hc-body">${body}</div>`;
+    <div class="hc-body">${body}</div>
+    ${foot ? `<div class="hc-foot">${foot}</div>` : ""}`;
   app.querySelector(".screen").appendChild(el);
 }
 
@@ -1224,7 +1226,8 @@ app.addEventListener("click", async (e) => {
   } else if (act === "rules") {
     showHint(
       "怎么泡？",
-      `<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只${animal()}。${animal()}怕挤，<b>八向</b>相邻都不行。</p><p>放对了这一格会泡进温泉、同色块剩下的格子自动锁住；放错了会打红叉并扣 1 颗心。拿不准就点「假设」先做草稿。</p>`
+      `<p>每个<b>温泉池</b>（同色块）、每一行、每一列，都只能泡一只${animal()}。${animal()}怕挤，<b>八向</b>相邻都不行。</p><p>放对了这一格会泡进温泉、同色块剩下的格子自动锁住；放错了会打红叉并扣 1 颗心。拿不准就点「假设」先做草稿。</p>`,
+      "BGM：いまたく (OpenTracks)"
     );
   } else if (act === "close-hint") {
     closeHint();
