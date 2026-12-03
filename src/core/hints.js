@@ -136,20 +136,26 @@ export function deduce(level, cats, marks) {
   return null;
 }
 
-/** 提示文案：说清「为什么这一格可以划掉」
- *  animal 是棋子在这套皮肤下的叫法，由调用方注入（默认「水豚」），
- *  core 不认识皮肤，只负责把词填进句子里。 */
-export function explain(level, cats, cell, animal = "水豚") {
+/**
+ * 说清「为什么这一格可以划掉」——只返回原因代码，不返回句子。
+ *
+ * 多语言之后文案全部走 i18n 词典（why.neighbor / why.row / why.col /
+ * why.block / why.none），core 保持纯逻辑、不认语言也不认皮肤：
+ *
+ *   const code = reasonOf(level, cats, cell);      // "row"
+ *   t(`why.${code}`, { animal: t("skin.default.animal") });
+ */
+export function reasonOf(level, cats, cell) {
   const n = level.size;
   const r = Math.floor(cell / n);
   const c = cell % n;
   const nb = neighbors(n)[cell];
   for (const i of cats) {
     if (i === cell) continue;
-    if (nb.includes(i)) return `它挨着已经泡上的${animal}，八向都不能相邻，先划掉。`;
-    if (Math.floor(i / n) === r) return `这一行已经有${animal}了，一行只能泡一只。`;
-    if (i % n === c) return `这一列已经有${animal}了，一列只能泡一只。`;
-    if (level.regions[i] === level.regions[cell]) return "同一块温泉池只能泡一只，这里得让出来。";
+    if (nb.includes(i)) return "neighbor";
+    if (Math.floor(i / n) === r) return "row";
+    if (i % n === c) return "col";
+    if (level.regions[i] === level.regions[cell]) return "block";
   }
-  return `把已经确定的${animal}排除掉，这一格泡不下了。`;
+  return "none";
 }
