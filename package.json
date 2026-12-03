@@ -2,5 +2,9 @@
   "name": "capybara-onsen",
   "private": true,
   "type": "module",
-  "description": "Capybara Onsen · 水豚泡汤 · カピバラ温泉 · 카피바라 온천 — 四语静态解谜小游戏"
+  "description": "Capybara Onsen · 水豚泡汤 · カピバラ温泉 · 카피바라 온천 — 四语静态解谜小游戏",
+  "scripts": {
+    "test": "node tools/test-core.mjs",
+    "pack:submission": "node tools/package-submission.mjs"
+  }
 }

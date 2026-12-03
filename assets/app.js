@@ -215,7 +215,7 @@ function screenHome() {
   const [first, second] = splitTitle(i18n.meta.title);
 
   app.innerHTML = `
-    <div class="screen home">
+    <div class="screen home${run ? " has-run" : ""}">
       <div class="home-top">
         <button class="chip stamina" data-act="milk" data-stamina>${staminaHTML()}</button>
         <div class="chip coins">🪙 <b>${s.coins}</b></div>
@@ -552,7 +552,7 @@ function syncGameplay() {
   if (syncQueued) return;
   syncQueued = requestAnimationFrame(() => {
     syncQueued = 0;
-    const playing = !!game && !game.board.done && !app.querySelector(".overlay");
+    const playing = !!game && !game.board.done && !app.querySelector(".overlay, .help-layer");
     if (playing && !document.hidden) host.gameplayStart();
     else host.gameplayStop();
   });
@@ -564,7 +564,7 @@ function startClock() {
   if (!game) return;
   clock = setInterval(() => {
     if (!game || game.board.done || tut) return;
-    if (app.querySelector(".overlay")) return; // 弹窗打开时暂停倒计时
+    if (app.querySelector(".overlay, .help-layer")) return; // 弹窗 / 说明卡打开时暂停倒计时
     const left = game.board.tick();
     updateTimer(left);
     if (!game.tutorial) persistRun();
@@ -784,6 +784,34 @@ function showHint(title, body, foot = "") {
 
 function closeHint() {
   app.querySelectorAll(".hint-card").forEach((n) => n.remove());
+  app.querySelectorAll(".help-layer").forEach((n) => n.remove());
+  syncGameplay();
+}
+
+/**
+ * 「怎么玩」说明：挂进 .board-wrap 里，只盖棋盘那一块。
+ * 顶栏的倒计时/爱心、棋盘上方的规则条、底部操作栏都完整露在外面，
+ * 位置随棋盘区域自适应，不用量尺寸也不用管横竖屏。
+ */
+function showHelp(title, body, foot = "") {
+  closeHint();
+  const wrap = app.querySelector(".board-wrap");
+  if (!wrap) return;
+  const el = document.createElement("div");
+  el.className = "help-layer";
+  el.innerHTML = `
+    <div class="help-card" role="dialog" aria-modal="true">
+      <div class="hc-head"><b>${title}</b><button class="close" data-act="close-hint">×</button></div>
+      <div class="hc-body">${body}</div>
+      ${foot ? `<div class="hc-foot">${foot}</div>` : ""}
+    </div>`;
+  // 点卡片外的暗色区域关闭；点卡片本身不关
+  el.addEventListener("click", (e) => {
+    if (e.target === el) closeHint();
+  });
+  wrap.appendChild(el);
+  // 说明卡是模态：期间暂停玩法状态（Poki / CrazyGames 要求弹窗时 gameplayStop）
+  syncGameplay();
 }
 
 function doHint() {
@@ -1398,11 +1426,8 @@ app.addEventListener("click", async (e) => {
     persistRun();
     toast(game.board.hypo ? t("toast.hypoOn") : t("toast.hypoOff"));
   } else if (act === "rules") {
-    showHint(
-      t("hint.howTitle"),
-      t("hint.howBody", { animal: animal() }),
-      t("hint.bgm")
-    );
+    // 「怎么玩」只盖棋盘区域，不挡顶栏计时/爱心，也不压规则条
+    showHelp(t("hint.howTitle"), t("hint.howBody", { animal: animal() }), t("hint.bgm"));
   } else if (act === "close-hint") {
     closeHint();
   } else if (act === "tut-next") {
@@ -1446,6 +1471,11 @@ document.addEventListener("visibilitychange", () => {
 );
 document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
 
+// Esc 关闭「怎么玩」/提示卡（桌面玩家习惯）
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeHint();
+});
+
 // 手机浏览器（尤其 iOS Safari）不给自动播放：必须在用户手势里恢复 AudioContext。
 // 每次触摸/点击都试一次，内部幂等——第一次失败（音频还没缓冲好）下次还能成。
 const kickAudio = () => audio.unlock();
@@ -1460,5 +1490,12 @@ route();
 const adsBeforeInit = adsOn();
 host.init().then(() => {
   if (!game && adsOn() !== adsBeforeInit) refreshScreen();
+  syncGameplay();
+});
+
+// SDK 后注入时 host 会补跑一次 init（只补一次）并通知这里：
+// 首页的「看广告」入口要跟着出现/隐藏，别停在「没有广告」的旧画面。
+host.onEnvChange(() => {
+  if (!game) refreshScreen();
   syncGameplay();
 });

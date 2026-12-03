@@ -83,11 +83,12 @@ t("why.row", { animal: "capybara" }); // 提示里的推理理由
 | 本地自测 | URL 带 `?mockAd=1`（或 `?mockAd=true`） | 启用 3 秒本地模拟广告，纯前端、不联网 |
 
 - **审核保护**：无 SDK 时绝不弹模拟广告，避免平台判为虚假广告位；模拟通道只在带参数时存在。
-- **玩法生命周期**（`src/adapters/host.js`）：`gameplayStart()` / `gameplayStop()` 内部有状态锁，同一状态连发会被吞掉；出口统一由 `syncGameplay()` 用 `requestAnimationFrame` 合并成一次结算，弹窗、广告、切后台都会先 `stop`，回到可玩状态再 `start`。
+- **玩法生命周期**（`src/adapters/host.js`）：`gameplayStart()` / `gameplayStop()` 内部有状态锁，同一状态连发会被吞掉；出口统一由 `syncGameplay()` 用 `requestAnimationFrame` 合并成一次结算，弹窗、广告、切后台都会先 `stop`，回到可玩状态再 `start`。打开「怎么玩」说明卡也算弹窗，会暂停倒计时并 `gameplayStop()`。
+- **SDK 后注入**：首轮判定为普通网页时，`host` 每 250ms 看一眼 `window.PokiSDK` / `window.CrazyGames.SDK`（最多 60 秒）。一旦出现就补跑一次 `init()` + 加载完成通知（Poki `gameLoadingFinished()` / CrazyGames `game.loadingStop()`），`lateInited` 锁保证全局只补一次；若玩家已经在玩，补报一次 `gameplayStart()`。首页的「看广告」入口跟着出现，不需要刷新页面。
 - **回调兜底**：两家 SDK 的 promise / 回调都加了 90 秒超时，广告没回调按「没看完」处理，不会卡死游戏。
 - **发奖点**：只在 `showRewarded` resolve `true` 后执行，取消或失败只会 toast，不扣金币、不给奖励。
 
-平台页面只需在 `<head>` 里注入官方 SDK 脚本（由平台提供，不算我们的外部请求），本仓库不引用任何 CDN。
+线上页不预置任何 SDK `<script>`：平台（Poki / CrazyGames）在页面加载后自行注入，静态页保持零外链，普通网页打开时也不会白等一个超时请求。
 
 ## 审核合规
 

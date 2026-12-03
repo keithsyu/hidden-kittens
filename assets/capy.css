@@ -366,17 +366,18 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
   animation: dropdown 0.2s ease;
 }
 @keyframes dropdown { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
-.hint-card .hc-head { display: flex; align-items: center; gap: 8px; flex: none; }
-.hint-card .hc-head b { font-size: 12.5px; letter-spacing: 0.06em; }
-.hint-card .hc-head .close { margin-left: auto; font-size: 16px; color: var(--muted-2); padding: 2px 6px; }
-.hint-card .hc-body {
+/* 头部 / 正文 / 页脚：下拉提示和「怎么玩」弹窗共用同一套排版 */
+.hc-head { display: flex; align-items: center; gap: 8px; flex: none; }
+.hc-head b { font-size: 12.5px; letter-spacing: 0.06em; }
+.hc-head .close { margin-left: auto; font-size: 16px; color: var(--muted-2); padding: 2px 6px; }
+.hc-body {
   margin-top: 6px; overflow-y: auto; font-size: 11.5px; line-height: 1.65; color: #8b7458;
   -webkit-overflow-scrolling: touch; min-height: 0;
 }
-.hint-card .hc-body p + p { margin-top: 4px; }
-.hint-card .hc-body em { font-style: normal; color: #b08052; font-weight: 700; }
+.hc-body p + p { margin-top: 4px; }
+.hc-body em { font-style: normal; color: #b08052; font-weight: 700; }
 /* 页脚署名：一条虚线分开，不抢正文 */
-.hint-card .hc-foot {
+.hc-foot {
   flex: none; margin-top: 8px; padding-top: 7px;
   border-top: 1px dashed rgba(176, 143, 106, 0.24);
   font-size: 10px; color: var(--muted-2); letter-spacing: 0.02em;
@@ -387,6 +388,25 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
 @media (max-height: 700px) {
   .hint-card.with-foot { max-height: 250px; }
 }
+
+/* ---------------- 「怎么玩」说明：只盖棋盘区域 ----------------
+   挂在 .board-wrap 内部，inset:0 正好是棋盘那一块：
+   顶栏的倒计时 / 爱心、棋盘上方的规则条、底部操作栏都不会被压住。
+   位置和高度由棋盘区域自己撑出来，手机和桌面都不用另外量尺寸。 */
+.help-layer {
+  position: absolute; inset: 0; z-index: 44;
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px 12px;
+  background: rgba(74, 59, 50, 0.26);
+  animation: fade 0.16s ease;
+}
+.help-card {
+  width: 100%; max-width: 340px; max-height: 100%;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 16px 36px -22px rgba(120, 90, 55, 0.55);
+  display: flex; flex-direction: column; padding: 13px 16px 14px;
+}
+.help-card .hc-body { overscroll-behavior: contain; }
 
 /* ---------------- 弹窗 / 抽屉 ---------------- */
 .overlay {
@@ -648,8 +668,10 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
   .card img.art { max-width: 320px; }
 
   .hint-card { padding: 14px 24px; }
-  .hint-card .hc-body { font-size: 12.5px; }
+  .hc-body { font-size: 12.5px; }
   .hint-card.with-foot { max-height: calc(var(--rail) + 56px); }
+  .help-layer { padding: 10px 20px; }
+  .help-card { max-width: 400px; padding: 18px 22px; }
 
   .tut-card { left: 26px; right: 26px; padding: 14px 18px; }
   .tut-card .txt { font-size: 13px; }
@@ -697,6 +719,21 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
   .btn.resume { height: 52px; }
   .mini { height: 46px; }
   .row2 { margin-top: 10px; }
+}
+
+/* 桌面矮窗口 + 同时有「继续闯关」：主图、标题、按钮各收一档，
+   保证最底下「皮肤衣柜 / 选关」也在首屏内（1248×671 实测差 40 多像素）。
+   只在 has-run（有存档可继续）时收紧，新档首页的观感不变。 */
+@media (min-width: 760px) and (max-height: 800px) {
+  .home.has-run .hero-sheet { width: min(30vh, 232px); }
+  .home.has-run h1 { font-size: 29px; }
+  html[lang="en"] .home.has-run h1 { font-size: 25px; }
+  .home.has-run .desc { margin-top: 4px; font-size: 12px; }
+  .home.has-run .home-foot { margin-bottom: 8px; }
+  .home.has-run .btn { height: 56px; }
+  .home.has-run .btn.resume { height: 60px; }
+  .home.has-run .mini { height: 48px; }
+  .home.has-run .row2 { margin-top: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
