@@ -162,13 +162,13 @@ img { display: block; -webkit-user-drag: none; }
 @media (max-height: 720px) {
   .hero-sheet { width: min(70vw, 260px); }
 }
-@media (max-height: 620px) {
-  .hero-sheet { width: min(62vw, 210px); }
-  .home h1 { font-size: 26px; }
-  .desc { margin-top: 6px; }
-}
+
 .home h1 { font-size: 30px; font-weight: 900; letter-spacing: 0.1em; margin-top: 2px; }
 .home h1 span { color: #e8955b; }
+/* 英文标题 14 个字母，同字号会顶到屏幕边；日/韩 6 字，收一点字距更稳 */
+html[lang="en"] .home h1 { font-size: 27px; letter-spacing: 0.02em; }
+html[lang="ja"] .home h1, html[lang="ko"] .home h1 { letter-spacing: 0.04em; }
+html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
 .desc { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; margin-top: 8px; }
 .desc b { color: #b08052; font-weight: 700; }
 .home .spacer { flex: 1; min-height: 6px; }
@@ -190,6 +190,8 @@ img { display: block; -webkit-user-drag: none; }
 }
 .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
 .btn.ghost { background: var(--chip); color: #b08052; box-shadow: 0 4px 0 var(--chip-line); }
+/* 继续闯关 + 开始新的一关同时出现时，两块按钮之间留气口 */
+.btn.resume + .btn { margin-top: 8px; }
 .row2 { display: flex; gap: 10px; width: 100%; margin-top: 12px; flex: none; }
 .mini {
   flex: 1 0 auto;
@@ -323,8 +325,10 @@ img { display: block; -webkit-user-drag: none; }
 .toast {
   position: absolute; left: 50%; bottom: calc(var(--dock) + 14px); transform: translateX(-50%);
   background: rgba(74, 59, 50, 0.92); color: #fff8ee; font-size: 12px; letter-spacing: 0.04em;
-  padding: 9px 16px; border-radius: 999px; opacity: 0; transition: opacity 0.2s ease;
-  pointer-events: none; white-space: nowrap; z-index: 40;
+  padding: 9px 16px; border-radius: 16px; opacity: 0; transition: opacity 0.2s ease;
+  pointer-events: none; z-index: 40;
+  /* 英/日/韩的提示比中文长，允许折行但最多两行，别顶出屏幕 */
+  max-width: min(86%, 360px); text-align: center; line-height: 1.45;
 }
 .toast.on { opacity: 1; }
 
@@ -340,7 +344,7 @@ img { display: block; -webkit-user-drag: none; }
   gap: 2px; font-size: 11px; color: #b08052; font-weight: 700; letter-spacing: 0.02em;
   position: relative;
 }
-.dock button .k { font-size: 10px; color: var(--muted-2); font-weight: 600; }
+.dock button .k { font-size: 10px; color: var(--muted-2); font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .dock button[disabled] { opacity: 0.45; }
 .dock button .badge {
   position: absolute; top: 5px; right: 6px; font-size: 8.5px; padding: 1px 4px;
@@ -379,6 +383,10 @@ img { display: block; -webkit-user-drag: none; }
 }
 /* 带署名的卡片长高一点点，正文可视区不被页脚挤掉 */
 .hint-card.with-foot { max-height: calc(var(--rail) + 52px); }
+/* 矮屏（320×568）上四语正文都在 200px 以内，给足高度就不用卡内滚动 */
+@media (max-height: 700px) {
+  .hint-card.with-foot { max-height: 250px; }
+}
 
 /* ---------------- 弹窗 / 抽屉 ---------------- */
 .overlay {
@@ -517,6 +525,26 @@ img { display: block; -webkit-user-drag: none; }
 .sound-btn svg { width: 17px; height: 17px; display: block; }
 .sound-btn.off { color: #cbb79c; }
 .sound-btn:active { transform: scale(0.94); }
+
+/* ---------------- 语言切换 ---------------- */
+/* 30×30 的方形按钮里只放当前语言缩写（中 / EN / 日 / 한），
+   点开是四语竖排菜单；宽度和静音键一致，首页顶排加进来也不会挤 */
+.lang-wrap { position: relative; flex: none; }
+.lang-btn { font-size: 10.5px; font-weight: 800; letter-spacing: 0; color: #b08052; }
+.lang-menu {
+  position: absolute; right: 0; top: calc(100% + 7px); z-index: 46;
+  min-width: 132px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 14px 30px -18px rgba(120, 90, 55, 0.5);
+  display: flex; flex-direction: column; gap: 2px;
+  animation: dropdown 0.16s ease;
+}
+.lang-menu button {
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
+  border-radius: 10px; font-size: 12.5px; color: #8b7458; white-space: nowrap;
+}
+.lang-menu button.on { background: var(--chip); color: #b08052; font-weight: 800; }
+.lang-menu .tick { margin-left: auto; color: var(--accent); font-size: 11px; }
 .home-foot .meta { margin: 0 0 0 auto; }
 .btn.resume { height: 58px; flex-direction: column; gap: 2px; }
 .btn.resume span { font-size: 15px; letter-spacing: 0.12em; }
@@ -560,10 +588,15 @@ img { display: block; -webkit-user-drag: none; }
 .lv-btn.locked .d { color: #cbb79c; }
 
 @media (max-width: 360px) {
-  .topbar { gap: 6px; }
-  .topbar .title { font-size: 12px; }
-  .timer { font-size: 11px; padding: 2px 7px; }
-  .hearts img { width: 16px; height: 16px; }
+  /* 320 宽且带广告入口时顶排有 5 个元素，间距收一档才不顶出内边距 */
+  .home-top { gap: 5px; }
+  .chip.stamina i { font-size: 9.5px; }
+  .topbar { gap: 5px; }
+  /* 日文「ステージ 97」比「第 97 关」宽一倍，320 下必须同时收字距和字号 */
+  .topbar .title { font-size: 11.5px; letter-spacing: 0.02em; }
+  .timer { font-size: 10.5px; padding: 2px 6px; }
+  .hearts { gap: 2px; }
+  .hearts img { width: 15px; height: 15px; }
   .chip { height: 28px; padding: 0 8px; font-size: 11px; }
 }
 
@@ -572,6 +605,100 @@ img { display: block; -webkit-user-drag: none; }
   .home h1 { font-size: 27px; }
   .hero { max-height: 34vh; }
 }
+/* ---------------- 桌面 / 16:9 横屏 ----------------
+   手机布局原样不动，只在宽屏把容器放宽、字号与棋盘放大，
+   让 1280×720 / 1440×900 这类窗口一屏放得下，不用上下滚动。 */
+@media (min-width: 760px) {
+  body {
+    background: radial-gradient(120% 100% at 50% 0%, #fdf8ef 0%, #f6ebd9 55%, #f0e0ca 100%);
+  }
+  .app {
+    max-width: 660px;
+    box-shadow: 0 0 0 1px var(--line), 0 34px 80px -46px rgba(120, 90, 55, 0.62);
+  }
+  :root { --topbar: 64px; --notice: 92px; --dock: 104px; --rail: 168px; }
+
+  .home { padding: 22px 40px 20px; }
+  .home-top { gap: 10px; }
+  .hero-sheet { width: min(46vh, 360px); }
+  .home h1 { font-size: 40px; }
+  html[lang="en"] .home h1 { font-size: 34px; }
+  .desc { font-size: 13.5px; }
+  .btn { height: 62px; font-size: 17px; }
+  .btn.resume { height: 66px; }
+  .mini { height: 56px; font-size: 13.5px; }
+  .milk { height: 38px; font-size: 12.5px; }
+  .chip { height: 32px; font-size: 12px; }
+  .sound-btn { width: 32px; height: 32px; }
+
+  .topbar { padding: 0 20px; gap: 12px; }
+  .topbar .title { font-size: 15px; }
+  .notice { padding: 0 24px; }
+  .notice .rule-line { font-size: 13px; padding: 10px 16px; }
+  .notice .status { font-size: 11.5px; }
+  .dock { padding: 10px 18px 16px; gap: 12px; }
+  .dock button { font-size: 12.5px; }
+  .dock button .k { font-size: 11px; }
+
+  .card { max-width: 400px; padding: 24px 26px 22px; }
+  .card h3 { font-size: 16.5px; }
+  .card p { font-size: 12.5px; }
+  .card .cta { height: 52px; font-size: 15px; }
+  .card .sub-actions button { height: 42px; font-size: 12.5px; }
+  .card img.art { max-width: 320px; }
+
+  .hint-card { padding: 14px 24px; }
+  .hint-card .hc-body { font-size: 12.5px; }
+  .hint-card.with-foot { max-height: calc(var(--rail) + 56px); }
+
+  .tut-card { left: 26px; right: 26px; padding: 14px 18px; }
+  .tut-card .txt { font-size: 13px; }
+
+  /* 抽屉在桌面上改成居中卡片；用 left 计算而不是 translateX，
+     否则会和 @keyframes up 的 transform 打架 */
+  .sheet {
+    width: 520px; left: calc(50% - 260px); right: auto; bottom: 22px;
+    border-radius: 24px; border-bottom: 1px solid var(--line);
+  }
+  .skin .thumb { width: 64px; height: 64px; }
+  .skin .info b { font-size: 13.5px; }
+  .skin .info p { font-size: 11.5px; }
+  .toast { font-size: 13px; }
+}
+
+/* 16:9 但高度只有 720 上下：主图再收一点，保证按钮全部落在首屏 */
+@media (min-width: 760px) and (max-height: 800px) {
+  .hero-sheet { width: min(40vh, 320px); }
+  .home h1 { font-size: 33px; }
+  html[lang="en"] .home h1 { font-size: 29px; }
+  .desc { font-size: 12.5px; margin-top: 6px; }
+  .home .spacer { min-height: 2px; }
+  .row2 { margin-top: 10px; }
+}
+@media (min-width: 760px) and (min-height: 900px) {
+  .hero-sheet { width: min(50vh, 420px); }
+}
+
+@media (min-width: 760px) and (max-height: 660px) {
+  .home { padding: 12px 34px; }
+  .hero-sheet { width: min(28vh, 220px); }
+  .home h1 { font-size: 27px; }
+  .btn { height: 54px; }
+  .mini { height: 48px; }
+}
+
+/* 320×568 这类矮屏：主图与按钮再收一档，保证「继续闯关 + 开始新的一关 + 两个小按钮」
+   同时出现时也不用滚动。放在文件末尾，才能盖住上面 .home h1 / .desc 的基础值。 */
+@media (max-height: 620px) {
+  .hero-sheet { width: min(58vw, 186px); }
+  .home h1 { font-size: 24px; }
+  .desc { margin-top: 5px; font-size: 11.5px; }
+  .btn { height: 50px; font-size: 15px; }
+  .btn.resume { height: 52px; }
+  .mini { height: 46px; }
+  .row2 { margin-top: 10px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
 }

@@ -1,11 +1,11 @@
 {
-  "name": "水豚泡汤",
-  "short_name": "水豚泡汤",
+  "name": "Capybara Onsen",
+  "short_name": "Capybara",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#FBF4E8",
   "theme_color": "#FBF4E8",
-  "lang": "zh-CN",
+  "lang": "en",
   "icons": [
     {
       "src": "favicon.svg",

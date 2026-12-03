@@ -25,56 +25,44 @@ const LEGACY_V3 = "capy-onsen-v3";
 const LEGACY_V2 = "gemao-v1";
 
 // 每套皮肤三张大图（首页 / 通关 / 复活）都跟着皮肤走，缺图时前端用棋子图顶上。
-// animal 是这套皮肤的物种叫法，界面提示里的「水豚 / 小刺猬 / 小鸭」都从这里取，
-// 换皮肤就不用再改字符串。
+// 名字、物种叫法、描述全在 src/i18n/dict.js（skin.<id>.name / .desc / .animal），
+// 这里只留素材与价格，加皮肤时不必再改界面字符串。
 export const SKINS = [
   {
     id: "default",
-    name: "泡汤水豚",
-    animal: "水豚",
     file: "piece-capybara-default.png",
     price: 0,
-    desc: "头顶橘子，本店招牌",
-    home: "home-capybara.png",
-    sheet: "home-capybara-sheet.png",
-    win: "win-capybara.png",
-    revive: "revive-capybara.png",
+    home: "home-capybara.webp",
+    sheet: "home-capybara-sheet.webp",
+    win: "win-capybara.webp",
+    revive: "revive-capybara.webp",
   },
   {
     id: "hedgehog",
-    name: "小刺猬",
-    animal: "小刺猬",
     file: "piece-hedgehog.png",
     price: 300,
-    desc: "缩成一团也能泡",
-    home: "home-hedgehog.png",
-    sheet: "home-hedgehog-sheet.png",
-    win: "win-hedgehog.png",
-    revive: "revive-hedgehog.png",
+    home: "home-hedgehog.webp",
+    sheet: "home-hedgehog-sheet.webp",
+    win: "win-hedgehog.webp",
+    revive: "revive-hedgehog.webp",
   },
   {
     id: "glasses",
-    name: "墨镜水豚",
-    animal: "水豚",
     file: "piece-capybara-glasses.png",
     price: 300,
-    desc: "泡汤也要有型",
-    home: "home-capybara-glasses.png",
-    sheet: "home-capybara-glasses-sheet.png",
-    win: "win-capybara-glasses.png",
-    revive: "revive-capybara-glasses.png",
+    home: "home-capybara-glasses.webp",
+    sheet: "home-capybara-glasses-sheet.webp",
+    win: "win-capybara-glasses.webp",
+    revive: "revive-capybara-glasses.webp",
   },
   {
     id: "duck",
-    name: "温泉小鸭",
-    animal: "小鸭",
     file: "piece-duck.png",
     price: 300,
-    desc: "隔壁池子来串门",
-    home: "home-duck.png",
-    sheet: "home-duck-sheet.png",
-    win: "win-duck.png",
-    revive: "revive-duck.png",
+    home: "home-duck.webp",
+    sheet: "home-duck-sheet.webp",
+    win: "win-duck.webp",
+    revive: "revive-duck.webp",
   },
 ];
 
