@@ -3,9 +3,10 @@
 // 业务侧只认四个东西：lang（当前语言）/ t(key, vars) / set(id) / next()。
 // 词典在 dict.js，语言偏好走 storageAdapter（无痕模式下自动退回内存）。
 //
-// 识别规则（海外投稿为主，默认英语）：
-//   zh* → zh    ja* → ja    ko* → ko    其他 → en
-// 玩家手动切过语言就不再自动识别，偏好存 capy-onsen-lang。
+// 语言优先级：显式传入 > URL 参数 ?lang=xx > 已保存偏好 > 英语
+// 网页默认就是英语（海外平台投稿用），不再按浏览器语言自动切换。
+// 需要按浏览器语言自动识别时，加 ?autoLang=1（给中文/日韩单独构建用）。
+// 偏好存 capy-onsen-lang；?lang=en 可临时强制某语言，方便截图与自测。
 
 import { LANGS, MESSAGES } from "./dict.js";
 import { storageAdapter } from "../adapters/storage.js";
@@ -17,7 +18,21 @@ export const DEFAULT_LANG = "en";
 
 const isLang = (id) => LANGS.some((l) => l.id === id);
 
-/** 从 navigator.language / languages 推断，前缀匹配即可（zh-TW / ja-JP / ko-KR） */
+/** 读 URL 参数：?lang=ja 强制语言，?autoLang=1 打开浏览器语言识别 */
+export function langFromQuery(search = typeof location !== "undefined" ? location.search : "") {
+  try {
+    const q = new URLSearchParams(search || "");
+    const v = String(q.get("lang") || "").toLowerCase();
+    if (isLang(v)) return v;
+    if (q.get("autoLang") === "1") return detectLang();
+  } catch {
+    /* 参数异常就当没传 */
+  }
+  return null;
+}
+
+/** 从 navigator.language / languages 推断，前缀匹配即可（zh-TW / ja-JP / ko-KR）
+ *  默认不启用，只有 ?autoLang=1 时才参与判断。 */
 export function detectLang(nav = typeof navigator !== "undefined" ? navigator : null) {
   if (!nav) return DEFAULT_LANG;
   const list = Array.isArray(nav.languages) && nav.languages.length ? nav.languages : [nav.language];
@@ -44,8 +59,8 @@ export function format(str, vars) {
  */
 export function createI18n({ storage = null, lang = null, nav = null } = {}) {
   const stored = storage ? storage.getItem(LANG_KEY) : null;
-  const navObj = nav || (typeof navigator !== "undefined" ? navigator : null);
-  let current = isLang(lang) ? lang : isLang(stored) ? stored : detectLang(navObj);
+  const forced = langFromQuery();
+  let current = isLang(lang) ? lang : isLang(forced) ? forced : isLang(stored) ? stored : DEFAULT_LANG;
 
   const listeners = new Set();
 

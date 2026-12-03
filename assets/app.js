@@ -32,6 +32,8 @@ const ART = "./public/assets/theme/";
 const app = document.getElementById("app");
 const byId = new Map(LEVELS.map((l) => [l.id, l]));
 const TUTORIAL_ID = "001";
+// 教程 4 步：行+列 → 同色池 → 八向相邻 → 假设模式
+const TUT_STEPS = 4;
 
 let game = null;
 let tut = null;
@@ -1202,16 +1204,19 @@ function startTutorial() {
   renderTutorial();
 }
 
+// 教程高亮：1 行 + 列（十字）→ 同色池 → 八向邻居 → 假设模式
 function tutorialCells(step) {
   const n = game.level.size;
   if (step === 1) {
+    // 第 0 行 ∪ 第 0 列：一眼看清「横着一行、竖着一列」各自只能有一只
     const row = Array.from({ length: n }, (_, c) => c);
-    const reg = game.level.regions
-      .map((g, i) => (g === game.level.regions[0] ? i : -1))
-      .filter((i) => i >= 0);
-    return [...new Set([...row, ...reg])];
+    const col = Array.from({ length: n }, (_, r) => r * n);
+    return [...new Set([...row, ...col])];
   }
   if (step === 2) {
+    return game.level.regions.map((g, i) => (g === game.level.regions[0] ? i : -1)).filter((i) => i >= 0);
+  }
+  if (step === 3) {
     const center = Math.floor(n / 2) * n + Math.floor(n / 2);
     return [center, ...neighbors(n)[center]];
   }
@@ -1276,7 +1281,7 @@ function renderTutorial() {
   cells.forEach((i) => grid.children[i] && grid.children[i].classList.add("lit"));
   paintOutline(cells);
   const hypo = app.querySelector('[data-act="hypo"]');
-  if (hypo) hypo.classList.toggle("lit", tut.step === 3);
+  if (hypo) hypo.classList.toggle("lit", tut.step === TUT_STEPS);
 
   // 教程固定用水豚演示，文案不跟皮肤变（物种名仍按语言翻译）
   const copy = [t(`tut.${tut.step}.main`, { animal: animal() }), t(`tut.${tut.step}.sub`, { animal: animal() })];
@@ -1285,13 +1290,13 @@ function renderTutorial() {
   card.className = "tut-card";
   card.innerHTML = `
     <div class="txt">${copy[0]}<i>${copy[1]}</i></div>
-    <button data-act="tut-next">${tut.step === 3 ? t("tut.start") : t("tut.next")}</button>`;
+    <button data-act="tut-next">${tut.step === TUT_STEPS ? t("tut.start") : t("tut.next")}</button>`;
   app.querySelector(".screen").appendChild(card);
 }
 
 function nextTutorial() {
   if (!tut) return;
-  if (tut.step < 3) {
+  if (tut.step < TUT_STEPS) {
     tut.step += 1;
     renderTutorial();
     return;
