@@ -499,6 +499,16 @@ img { display: block; -webkit-user-drag: none; }
 }
 .milk i { font-style: normal; font-size: 10px; color: #94a37e; }
 .milk-icon { width: 22px; height: 22px; object-fit: contain; flex: none; }
+/* 静音开关：跟顶部 chip 同一套奶油色，方形圆角，避免和爱心/金币混在一起 */
+.sound-btn {
+  flex: none; width: 30px; height: 30px; padding: 0; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--chip); border: 1px solid var(--chip-line); color: #b08052;
+  transition: color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+.sound-btn svg { width: 17px; height: 17px; display: block; }
+.sound-btn.off { color: #cbb79c; }
+.sound-btn:active { transform: scale(0.94); }
 .home-foot .meta { margin: 0 0 0 auto; }
 .btn.resume { height: 58px; flex-direction: column; gap: 2px; }
 .btn.resume span { font-size: 15px; letter-spacing: 0.12em; }
