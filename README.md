@@ -23,10 +23,12 @@ src/core/                 纯游戏逻辑（不碰 DOM / 存储，可直接搬�
 src/adapters/             平台适配层（换平台只动这里）
   storage.js              storageAdapter：网页 localStorage → 小游戏 wx/tt.setStorageSync
   ads.js                  adAdapter：网页 3 秒模拟激励视频 → 小游戏激励视频 SDK
+  audio.js                audioAdapter：BGM 循环 + Web Audio 合成音效 + 静音偏好
 assets/app.js             界面与交互（只做渲染 + 事件 + 调 core / adapter）
 assets/store.js           会话存档：读 storageAdapter、写 core 的存档结构
 assets/capy.css           设计系统
 public/assets/theme/      棋子、爱心、弹窗、主视觉、序列帧、背景与水面贴图 PNG
+public/assets/audio/      背景音乐 bgm.mp3（循环、音量 0.4；仅这一个音频文件）
 tools/validate-levels.mjs 独立关卡校验（唯一解 + 逻辑深度）
 tools/test-core.mjs       core 纯逻辑自测（体力 / 状态机 / 存档迁移 / 唯一解）
 legacy/                   旧「找小猫」版本的打包产物，仅作对照
@@ -40,10 +42,20 @@ legacy/                   旧「找小猫」版本的打包产物，仅作对照
 grep -rn "document\|window\|localStorage" src/core/   # 只应命中注释
 ```
 
-需要替换的只有两个适配文件：
+需要替换的只有三个适配文件：
 
 - `src/adapters/storage.js`：把 `webDriver()` 换成 `wx.setStorageSync` / `tt.setStorageSync`（文件顶部有示例）
 - `src/adapters/ads.js`：把 `showWebAd()` 换成 `wx.createRewardedVideoAd` 的 `show/onClose`（文件顶部有示例）
+- `src/adapters/audio.js`：把 `createWebBackend()` 换成 `wx.createInnerAudioContext()`（BGM）+ `wx.createWebAudioContext()`（音效），文件顶部有示例；`RECIPES` 与静音逻辑原样复用
+
+## 声音
+
+- **BGM**：`public/assets/audio/bgm.mp3`，`loop` 循环，音量 0.4。手机浏览器不给自动播放，所以第一次 `pointerdown / touchstart / keydown` 时才 `AudioContext.resume()` 并起播，失败就等下一次手势——全程 `try/catch`，不会因为被拦而报错。
+- **音效**：没有音频文件，全部由 Web Audio 现场合成，0 KB。配方在 `src/adapters/audio.js` 的 `RECIPES`：
+  `tap_x`（短促木头「哒」）、`place_animal`（上滑水滴「啵」）、`error`（196→122Hz 低沉「咚」）、`win`（E5-G5-C6 上行三连）、`button`（气泡）。改音色只调频率/时长/增益这几个数，不用重新出素材。
+- **静音**：首页右上角与关卡顶栏各一个小喇叭，状态存 `capy-onsen-sound`（`"0"` 静音 / `"1"` 有声，不占存档版本），刷新后保持；静音时 BGM 暂停、音效直接不合成。
+
+## 体力 / 金币 / 计时
 
 `assets/app.js` 是网页专属渲染层，小游戏侧要另写一套 canvas 渲染，但棋盘状态、经济结算、存档结构可以原样复用。
 
@@ -61,7 +73,7 @@ grep -rn "document\|window\|localStorage" src/core/   # 只应命中注释
 | 广告金币 | 看一次 +50 金币 |
 | 通关奖励 | 简单 +15 / 正常 +20 / 困难 +35 |
 
-放对一只水豚后，**只有动物那一格**铺 `tile-onsen-water.png` 显示泡在温泉里；同色块其余格子**保留原本的区块颜色**并锁定（盖一个很淡的 ×），不再整块换成蓝绿水面——整块变色会丢掉色块辨识度，相邻的蓝/绿区会混在一起。棋盘页背景是 `game-bg-onsen.png`，压在 26% 透明度上只做环境感，底部停在操作栏上沿。
+放对一只动物后，**所有格子都保留自己的区块颜色**，任何格子都不换成 `tile-onsen-water.png` 那层蓝绿底——那会盖掉区块色，相邻的蓝/绿区糊成一片、反而更难推理。动物格靠把棋子缩到 80% 让四周露色，同色块其余格子锁定并盖一个很淡的 ×。棋盘页背景是 `game-bg-onsen.png`，压在 26% 透明度上只做环境感，底部停在操作栏上沿。
 
 首页主图是 `home-*-sheet.png`——1×4 横排序列帧（闭眼微笑 → 睁眼眨 → 拨水 → 擦汗），用 CSS 换 `background-position` 逐帧切，只加载一张图、不开定时器；上面叠一层很淡的飘动热气。`prefers-reduced-motion` 下停在第一帧。
 

@@ -24,6 +24,7 @@ import {
 } from "../src/core/index.js";
 import * as S from "./store.js";
 import { adAdapter } from "../src/adapters/ads.js";
+import { audio } from "../src/adapters/audio.js";
 
 const ART = "./public/assets/theme/";
 const app = document.getElementById("app");
@@ -40,6 +41,28 @@ let toastTimer = 0;
 let tutPending = false;
 
 const pad = (n) => String(n).padStart(3, "0");
+
+/* ------------------------------ 声音开关 ------------------------------ */
+// 没有现成图标素材，用 inline SVG：一条 path 填充喇叭，另一条画声波或斜线，
+// 颜色跟 currentColor 走，暗色/皮肤都不用另配图。
+const ICON_SOUND =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.3L12 5.5v13L7.3 14.6H4z" fill="currentColor"/><path d="M15.5 8.7a4.7 4.7 0 0 1 0 6.6M18 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+const ICON_MUTED =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.3L12 5.5v13L7.3 14.6H4z" fill="currentColor"/><path d="M15.4 9.7l5 5M20.4 9.7l-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+function soundBtnHTML(extra = "") {
+  const on = audio.muted;
+  return `<button class="sound-btn${on ? " off" : ""}${extra ? " " + extra : ""}" data-act="mute"
+    aria-label="${on ? "打开声音" : "关闭声音"}" aria-pressed="${on}">${on ? ICON_MUTED : ICON_SOUND}</button>`;
+}
+function syncSoundBtn() {
+  app.querySelectorAll('[data-act="mute"]').forEach((btn) => {
+    btn.classList.toggle("off", audio.muted);
+    btn.setAttribute("aria-pressed", String(audio.muted));
+    btn.setAttribute("aria-label", audio.muted ? "打开声音" : "关闭声音");
+    btn.innerHTML = audio.muted ? ICON_MUTED : ICON_SOUND;
+  });
+}
+
 // 未解锁关卡用一枚同色系小锁，避免彩色 emoji 破坏奶油调
 const LOCK_ICON =
   '<svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="1.6" y="6" width="8.8" height="6.8" rx="1.7" fill="currentColor"/></svg>';
@@ -122,6 +145,7 @@ function screenHome() {
         <button class="chip stamina" data-act="milk" data-stamina>${staminaHTML()}</button>
         <div class="chip coins">🪙 <b>${s.coins}</b></div>
         <button class="chip ad" data-act="ad-coins">广告 +${AD_COIN_REWARD}</button>
+        ${soundBtnHTML()}
       </div>
       ${heroHTML()}
       <h1>水豚<span>泡汤</span></h1>
@@ -252,6 +276,7 @@ function screenPlay(id, opts = {}) {
         <div class="timer" data-timer>${clockText(board.timeLeft)}</div>
         <div class="hearts" data-hearts></div>
         <button class="icon-btn" data-act="rules" aria-label="玩法">?</button>
+        ${soundBtnHTML()}
       </div>
       <div class="notice">
         <div class="rule-line">每行 · 每列 · 每块，只留 <b>1 只</b>${animal()}</div>
@@ -344,8 +369,8 @@ function paintCell(i) {
   const b = game.board;
   const isCat = b.cats.has(i);
 
-  // 只有动物自己那一格泡在温泉里。同区块其余格子保留原本的区块颜色，
-  // 不然整块都变蓝绿会丢掉色块识别度，反而更难推理。
+  // 动物格也不再换底图：所有格子始终保留自己的区块色，
+  // 靠把棋子缩到 80% 让四周露色。整块变蓝绿会丢掉色块识别度，反而更难推理。
   el.classList.toggle("water", isCat);
   el.classList.toggle("locked", b.isLocked(i) && !isCat);
 
@@ -489,6 +514,7 @@ function placeAt(i) {
   if (res.kind === PLACE.BLOCKED) return;
 
   if (res.kind === PLACE.RIGHT) {
+    audio.playSfx("place_animal");
     paintAll();
     if (!game.tutorial) persistRun();
     if (res.solved) win();
@@ -497,6 +523,7 @@ function placeAt(i) {
   }
 
   if (res.kind === PLACE.WRONG) {
+    audio.playSfx("error");
     // 教程里演示不扣心
     if (game.tutorial) b.hearts = MAX_HEARTS;
     paintCell(i);
@@ -516,8 +543,11 @@ function tap(i) {
   if (!game || game.board.done) return;
   const b = game.board;
   if (b.hypo) {
-    b.cycleDraft(i);
+    const r = b.cycleDraft(i);
     paintCell(i);
+    // 点出虚线圆是"划记"，翻成毛巾才是"放上去"
+    if (r === "towel") audio.playSfx("place_animal");
+    else if (r) audio.playSfx("tap_x");
     if (!game.tutorial) persistRun();
     return;
   }
@@ -533,6 +563,7 @@ function tap(i) {
   }
   b.toggleMark(i);
   paintCell(i);
+  audio.playSfx("tap_x");
   if (!game.tutorial) persistRun();
 }
 
@@ -879,6 +910,7 @@ function restartLevel() {
 /* ------------------------------ 通关 ------------------------------ */
 function win() {
   if (!game || !game.board.done) return;
+  audio.playSfx("win");
   // 教程只是演示，不发奖励也不写进度
   if (game.tutorial) {
     stopClock();
@@ -1133,6 +1165,8 @@ app.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-act]");
   if (!btn) return;
   const act = btn.dataset.act;
+  // 静音键自己不出声（刚关掉时也没声可出），其余按钮统一一声气泡
+  if (act !== "mute") audio.playSfx("button");
 
   if (act === "start") {
     if (!S.tutorialDone()) {
@@ -1196,6 +1230,10 @@ app.addEventListener("click", async (e) => {
     closeHint();
   } else if (act === "tut-next") {
     nextTutorial();
+  } else if (act === "mute") {
+    audio.toggleMute();
+    syncSoundBtn();
+    audio.playSfx("button");
   }
 });
 
@@ -1221,5 +1259,12 @@ document.addEventListener("visibilitychange", () => {
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
 );
 document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+
+// 手机浏览器（尤其 iOS Safari）不给自动播放：必须在用户手势里恢复 AudioContext。
+// 每次触摸/点击都试一次，内部幂等——第一次失败（音频还没缓冲好）下次还能成。
+const kickAudio = () => audio.unlock();
+["pointerdown", "touchstart", "keydown"].forEach((ev) =>
+  window.addEventListener(ev, kickAudio, { passive: true, capture: true })
+);
 
 route();
