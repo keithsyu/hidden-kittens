@@ -344,8 +344,8 @@ function paintCell(i) {
   const b = game.board;
   const isCat = b.cats.has(i);
 
-  // 只有动物自己那一格泡在温泉里。同区块其余格子保留原本的区块颜色，
-  // 不然整块都变蓝绿会丢掉色块识别度，反而更难推理。
+  // 动物格也不再换底图：所有格子始终保留自己的区块色，
+  // 靠把棋子缩到 80% 让四周露色。整块变蓝绿会丢掉色块识别度，反而更难推理。
   el.classList.toggle("water", isCat);
   el.classList.toggle("locked", b.isLocked(i) && !isCat);
 

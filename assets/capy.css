@@ -285,7 +285,7 @@ img { display: block; -webkit-user-drag: none; }
   position: relative; display: flex; align-items: center; justify-content: center;
   width: var(--cell); height: var(--cell); touch-action: none;
   border-radius: var(--tile-radius, 8px);
-  /* 区块色走 CSS 变量，水面才能用同一条 background-color 覆盖掉 */
+  /* 区块色走 CSS 变量，换色/换肤只改一处 */
   background-color: var(--tint, #f3e8d6);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
@@ -297,7 +297,8 @@ img { display: block; -webkit-user-drag: none; }
     z-index: 3;
   }
 }
-.cell .piece { width: 88%; height: 88%; object-fit: contain; animation: pop 0.18s ease; }
+/* 棋子留一圈底色：缩到 80% 才能看出它落在哪个颜色区块里，100% 会把区块色吃掉 */
+.cell .piece { width: 80%; height: 80%; object-fit: contain; animation: pop 0.18s ease; }
 @keyframes pop { from { transform: scale(0.72); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
 /* 假设标记：整体半透明，和正式落子/正式叉号拉开层级 */
 .cell .draft { width: 58%; height: 58%; opacity: 0.68; }
@@ -522,30 +523,12 @@ img { display: block; -webkit-user-drag: none; }
 .cell .x.red { filter: drop-shadow(0 1px 2px rgba(208, 90, 69, 0.22)); }
 
 /* 已解完的区块：
-   1) 动物自己那一格 —— 铺 tile-onsen-water.png，看起来是泡在水里；
+   1) 动物自己那一格 —— 同样保留原本的区块颜色，只把棋子缩到 80%，
+      让四周的淡色底露出来，一眼能认出它属于哪个色块；
    2) 同区块其余格子 —— 保留原本的区块颜色，只盖一个很淡的 × 并上锁。
-      早期做法是把整块都换成蓝绿水面，结果丢掉了色块辨识度，
-      相邻的蓝/绿区块会混在一起反而更难做题。 */
-.cell.water {
-  pointer-events: none;
-  background-color: #cfe5e3;
-  background-image: url("../public/assets/theme/tile-onsen-water.png");
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
-}
-.cell.water::after {
-  content: ""; position: absolute; left: 50%; top: -8%; width: 36%; height: 48%;
-  border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 70%);
-  filter: blur(4px);
-  animation: steam 5.6s ease-in-out infinite;
-}
-@keyframes steam {
-  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.7); }
-  35% { opacity: 0.5; }
-  100% { opacity: 0; transform: translate(-50%, -20px) scale(1.3); }
-}
+   两处都不再铺 tile-onsen-water.png：那层蓝绿底会把区块色整个盖掉，
+   相邻的蓝/绿区块糊成一片，反而更难做题。 */
+.cell.water { pointer-events: none; }
 /* 已解区块里剩下的格子：极淡的 ×，示意“这格不用管了”，不抢颜色 */
 .cell .x.done { width: 26%; height: 26%; opacity: 0.26; }
 .cell .x.done::before, .cell .x.done::after { height: 2px; }
