@@ -10,6 +10,7 @@ const root = path.resolve(here, "..");
 const core = await import(pathToFileURL(path.join(root, "src/core/index.js")).href);
 const audioMod = await import(pathToFileURL(path.join(root, "src/adapters/audio.js")).href);
 const store = await import(pathToFileURL(path.join(root, "assets/store.js")).href);
+const victoryClick = await import(pathToFileURL(path.join(root, "assets/victory-click.js")).href);
 
 let failed = 0;
 function ok(name, cond, extra = "") {
@@ -393,6 +394,105 @@ console.log("─".repeat(48));
   doc.visibilityState = "visible";
   doc.dispatchEvent(new Event("visibilitychange"));
   ok("卸掉监听后不再响应", log.length === nLog);
+}
+
+/* ---------- 通关弹窗不吃落子补发的 click ---------- */
+{
+  const { createVictoryClickGuard, bindVictoryClickGuard } = victoryClick;
+
+  const stray = createVictoryClickGuard();
+  ok("落子后补发的 click 被丢掉", stray.shouldBlock({ detail: 1 }) === true);
+  ok("双击落子的第二下（detail 2）也丢掉", stray.shouldBlock({ detail: 2 }) === true);
+  stray.pointerdown({ button: 0 });
+  ok("只按下、还没松手时的 click 仍丢掉", stray.shouldBlock({ detail: 1 }) === true);
+  stray.pointerup({ button: -1 });
+  ok("松手后的 click 放行（button -1 也算松手）", stray.shouldBlock({ detail: 1 }) === false);
+
+  const keys = createVictoryClickGuard();
+  ok("键盘激活（detail 0）不用指针也放行", keys.shouldBlock({ detail: 0 }) === false);
+
+  const right = createVictoryClickGuard();
+  right.pointerdown({ button: 2 });
+  right.pointerup({ button: 2 });
+  ok("右键不会把守卫打开", right.shouldBlock({ detail: 1 }) === true);
+
+  const cancelled = createVictoryClickGuard();
+  cancelled.pointerdown({ button: 0 });
+  cancelled.pointercancel();
+  ok("手势取消后补发的 click 仍丢掉", cancelled.shouldBlock({ detail: 1 }) === true);
+  cancelled.pointerdown({ button: 0 });
+  cancelled.pointerup({ button: 0 });
+  ok("取消之后重新点一次可以放行", cancelled.shouldBlock({ detail: 1 }) === false);
+
+  // 捕获阶段必须赶在按钮的冒泡监听之前。用一棵最小的事件树，不启动浏览器。
+  function node(parent) {
+    const listeners = [];
+    const el = {
+      parent,
+      addEventListener(type, fn, capture) {
+        listeners.push({
+          type,
+          fn,
+          capture: capture === true || !!(capture && capture.capture),
+        });
+      },
+      dispatch(type, event) {
+        const path = [];
+        for (let n = el; n; n = n.parent) path.push(n);
+        path.reverse();
+        const fire = (list, capture) => {
+          for (const n of list) {
+            if (event.propagationStopped) return;
+            for (const l of n.listeners) {
+              if (l.type !== type || l.capture !== capture) continue;
+              l.fn(event);
+              if (event.propagationStopped) return;
+            }
+          }
+        };
+        fire(path, true);
+        fire([...path].reverse(), false);
+      },
+      listeners,
+    };
+    return el;
+  }
+  function click(detail) {
+    return {
+      detail,
+      button: 0,
+      defaultPrevented: false,
+      propagationStopped: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.propagationStopped = true;
+      },
+    };
+  }
+
+  const overlay = node(null);
+  const next = node(overlay);
+  let advances = 0;
+  bindVictoryClickGuard(overlay);
+  next.addEventListener("click", () => {
+    advances += 1;
+  });
+
+  const ghost = click(1);
+  next.dispatch("click", ghost);
+  ok("补发的 click 到不了下一关", advances === 0 && ghost.defaultPrevented && ghost.propagationStopped);
+
+  const duringPress = click(1);
+  next.dispatch("pointerdown", click(0));
+  next.dispatch("click", duringPress);
+  ok("按下过程中插进来的 click 仍然到不了按钮", advances === 0 && duringPress.propagationStopped);
+
+  next.dispatch("pointerup", { button: 0, detail: 0, preventDefault() {}, stopPropagation() {} });
+  const real = click(1);
+  next.dispatch("click", real);
+  ok("弹窗上再完整点一次才会进下一关", advances === 1 && real.propagationStopped !== true);
 }
 
 /* ---------- 首屏 / 衣柜图标预热 ---------- */
