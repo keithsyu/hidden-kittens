@@ -23,6 +23,7 @@ import {
   msToNextStamina,
 } from "../src/core/index.js";
 import * as S from "./store.js";
+import { bindVictoryClickGuard } from "./victory-click.js";
 import { adAdapter } from "../src/adapters/ads.js";
 import { host } from "../src/adapters/host.js";
 import { audio } from "../src/adapters/audio.js";
@@ -1140,6 +1141,10 @@ function win() {
      </div>`,
     { name: "victory", dismiss: false }
   );
+
+  // 落子发生在 pointerup 里，弹窗必须马上出现。浏览器随后补发的 click
+  // 会按新布局命中测试，手指若压在按钮区域上就会直接进下一关。这里吃掉那一下。
+  bindVictoryClickGuard(el);
 
   el.querySelector('[data-act="next"]').addEventListener("click", () => {
     closeOverlays();
