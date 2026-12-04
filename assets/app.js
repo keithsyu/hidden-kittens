@@ -1460,7 +1460,8 @@ window.addEventListener("resize", () => {
 window.addEventListener("orientationchange", () => setTimeout(() => game && layoutBoard(), 120));
 window.addEventListener("hashchange", route);
 
-// 离开页面（切后台）时把倒计时挂起，回来再续上，避免后台把时间耗光
+// 离开页面（切后台）时把倒计时挂起，回来再续上，避免后台把时间耗光。
+// 音乐和音效不在这里停：audio.js 会在页面不可见时暂停 BGM 并 suspend AudioContext。
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     host.gameplayStop();
