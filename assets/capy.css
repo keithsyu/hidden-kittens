@@ -1,0 +1,750 @@
+/* 水豚泡汤 · 温泉奶油色设计系统
+   色号取自 theme-preview.html：#FBF4E8 #FFFBF2 #4A3B32 #E9A55C            */
+:root {
+  --bg: #fbf4e8;
+  --surface: #fffbf2;
+  --ink: #4a3b32;
+  --muted: #a08b75;
+  --muted-2: #b9a891;
+  --accent: #e9a55c;
+  --accent-dark: #d08540;
+  --line: #efe3cf;
+  --chip: #fff3e1;
+  --chip-line: #f3e2c8;
+  --soft: #f7eada;
+  --x: #5c534e;
+  --topbar: 56px;
+  --notice: 84px;
+  --dock: 92px;
+  --rail: 140px;
+  --radius: 18px;
+  --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  height: 100%;
+  /* iOS Safari：不让双击/双指把页面放大 */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+img { display: block; -webkit-user-drag: none; }
+
+.app {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100dvh;
+  margin: 0 auto;
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  animation: fade 0.22s ease;
+}
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 棋盘页背景：温泉插画压到很淡，只做环境感，不抢棋盘。
+   底边停在操作栏（清除/提示/额外提示/假设）上沿，插画不被那排盖住；
+   最后 70px 淡出，免得在操作栏边上留一道硬边。 */
+.screen.play { isolation: isolate; }
+.screen.play::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(var(--dock) + env(safe-area-inset-bottom)) 0;
+  z-index: 0; pointer-events: none;
+  background: url("../public/assets/theme/game-bg-onsen.png") center top / cover no-repeat;
+  opacity: 0.26;
+  /* 顶部压淡一点，别让竹叶抢了规则行和进度的字 */
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.2) 0,
+    #000 168px,
+    #000 calc(100% - 70px),
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.2) 0,
+    #000 168px,
+    #000 calc(100% - 70px),
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+/* 背景之上、弹窗之下：内容统一抬一层，提示卡（35）与弹窗（50）仍在其上 */
+.screen.play > .topbar,
+.screen.play > .notice,
+.screen.play > .board-wrap,
+.screen.play > .dock {
+  position: relative; z-index: 1;
+}
+
+/* ---------------- 首页 ---------------- */
+.home {
+  align-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 22px max(16px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.brand { font-size: 11px; letter-spacing: 0.34em; color: #b99b78; font-weight: 700; }
+.hero { width: 100%; max-height: 40vh; object-fit: contain; margin-top: 4px; }
+/* 某张皮肤大图缺失时：用该皮肤的棋子图放大顶上，不回退成默认水豚 */
+.hero.pieceart { width: 54%; max-width: 232px; max-height: 26vh; margin: 4vh auto 0; }
+
+/* 首页主图：1×4 横排序列帧（4 帧各 800×800），换 background-position 逐帧切，
+   没有定时器、没有第二张图。四拍：闭眼微笑 → 睁眼眨 → 拨水 → 擦汗。 */
+.hero-sheet {
+  position: relative;
+  flex: none;
+  width: min(84vw, 320px);
+  aspect-ratio: 1 / 1;
+  margin-top: 4px;
+  /* 图片地址由 JS 内联写入：var() 里的相对 url 会按样式表目录解析，容易错 */
+  background-repeat: no-repeat;
+  background-size: 400% 100%;
+  background-position: 0% 0;
+  animation: heroFrames 7.2s infinite;
+}
+/* 每段都是硬切（起止同值），所以不靠 steps() 也能逐帧 */
+@keyframes heroFrames {
+  0%, 33.99% { background-position: 0% 0; }
+  34%, 51.99% { background-position: 33.3333% 0; }
+  52%, 75.99% { background-position: 66.6667% 0; }
+  76%, 100% { background-position: 100% 0; }
+}
+/* 主图上叠一层很淡的飘动热气，跟着帧动画一起呼吸 */
+.hero-sheet::after {
+  content: "";
+  position: absolute; left: 50%; top: 4%; width: 52%; height: 56%;
+  background:
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 72%) 16% 66% / 40% 44% no-repeat,
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 72%) 76% 52% / 34% 38% no-repeat;
+  filter: blur(7px);
+  opacity: 0;
+  pointer-events: none;
+  animation: heroSteam 6.4s ease-in-out infinite;
+}
+@keyframes heroSteam {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
+  30% { opacity: 0.5; }
+  70% { opacity: 0.34; }
+  100% { opacity: 0; transform: translate(-50%, -16px) scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-sheet, .hero-sheet::after { animation: none; }
+  .hero-sheet::after { opacity: 0.3; }
+}
+/* 矮屏（≤720 高）主图收一档，否则按钮会被挤出屏幕。
+   旧版是靠 flex 把按钮压扁来“塞下”，320×568 下按钮只剩 21px 高。 */
+@media (max-height: 720px) {
+  .hero-sheet { width: min(70vw, 260px); }
+}
+
+.home h1 { font-size: 30px; font-weight: 900; letter-spacing: 0.1em; margin-top: 2px; }
+.home h1 span { color: #e8955b; }
+/* 英文标题 14 个字母，同字号会顶到屏幕边；日/韩 6 字，收一点字距更稳 */
+html[lang="en"] .home h1 { font-size: 27px; letter-spacing: 0.02em; }
+html[lang="ja"] .home h1, html[lang="ko"] .home h1 { letter-spacing: 0.04em; }
+html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
+.desc { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; margin-top: 8px; }
+.desc b { color: #b08052; font-weight: 700; }
+.home .spacer { flex: 1; min-height: 6px; }
+.btn {
+  width: 100%;
+  flex: none;          /* 小屏也不许被压扁 */
+  height: 54px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 5px 0 var(--accent-dark);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
+.btn.ghost { background: var(--chip); color: #b08052; box-shadow: 0 4px 0 var(--chip-line); }
+/* 继续闯关 + 开始新的一关同时出现时，两块按钮之间留气口 */
+.btn.resume + .btn { margin-top: 8px; }
+.row2 { display: flex; gap: 10px; width: 100%; margin-top: 12px; flex: none; }
+.mini {
+  flex: 1 0 auto;
+  height: 50px;
+  border-radius: 16px;
+  background: var(--chip);
+  border: 2px solid var(--chip-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #b08052;
+  font-weight: 700;
+}
+.mini img { width: 26px; height: 26px; object-fit: contain; }
+.meta { margin-top: 12px; font-size: 11px; color: var(--muted-2); letter-spacing: 0.08em; }
+
+/* ---------------- 选关 ---------------- */
+.head { height: var(--topbar); display: flex; align-items: center; padding: 0 14px; gap: 10px; flex: none; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 11px; background: var(--chip);
+  border: 2px solid var(--chip-line); display: flex; align-items: center; justify-content: center;
+  font-size: 17px; color: #b08052; font-weight: 800; flex: none;
+}
+.head h2 { font-size: 14px; font-weight: 800; letter-spacing: 0.12em; }
+.head .sub { margin-left: auto; font-size: 11px; color: var(--muted-2); letter-spacing: 0.06em; }
+.levels { flex: 1; overflow-y: auto; padding: 4px 16px 24px; -webkit-overflow-scrolling: touch; }
+.levels .wave { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; }
+.levels .wave .tag {
+  font-size: 10px; letter-spacing: 0.16em; color: var(--muted-2); font-weight: 700;
+}
+.levels .wave .rule { flex: 1; height: 1px; background: var(--line); }
+.grid-lv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+.lv-btn {
+  position: relative; aspect-ratio: 1/1; border-radius: 14px; background: var(--chip);
+  border: 2px solid var(--chip-line); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px;
+}
+.lv-btn .n { font-size: 16px; font-weight: 800; color: #8b6f52; }
+.lv-btn .d { font-size: 9px; letter-spacing: 0.06em; color: var(--muted-2); }
+.lv-btn.hard { background: #fdeee0; border-color: #f0d3b4; }
+.lv-btn.hard .n { color: #c07a3f; }
+.lv-btn.done { background: #eef2e6; border-color: #dbe3cb; }
+.lv-btn.done .n { color: #7f8f6a; }
+.lv-btn.done::after {
+  content: "✓"; position: absolute; top: 4px; right: 6px; font-size: 10px; color: #94a37e;
+}
+
+/* ---------------- 棋盘页 ---------------- */
+.play { overflow: hidden; }
+.topbar {
+  height: var(--topbar); flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 0 12px; padding-top: env(safe-area-inset-top);
+  height: calc(var(--topbar) + env(safe-area-inset-top));
+}
+.topbar .title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  font-size: 12.5px; font-weight: 800; letter-spacing: 0.03em; white-space: nowrap;
+}
+.topbar .grow { flex: 1; }
+.hearts { display: flex; gap: 3px; }
+.hearts img { width: 19px; height: 19px; }
+.notice {
+  height: var(--notice); flex: none; padding: 0 16px; display: flex;
+  flex-direction: column; justify-content: center; gap: 6px;
+}
+.notice .rule-line {
+  font-size: 12px; color: #a08b75; letter-spacing: 0.04em;
+  background: var(--chip); border: 1px solid var(--chip-line); border-radius: 12px;
+  padding: 8px 12px; text-align: center;
+}
+.notice .rule-line b { color: #b08052; }
+.notice .rule-line em { font-style: normal; color: #c07a3f; font-weight: 800; }
+.notice .status { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted-2); letter-spacing: 0.04em; }
+.board-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 16px 8px; }
+/* 奶油白圆角大底座：没有网格线也没有区界，只靠色块 + 缝隙分区 */
+.board {
+  position: relative;
+  padding: var(--pad, 10px);
+  border-radius: 18px;
+  background: #fffbf2;
+  border: 1px solid #e8d6bc;
+  box-shadow: 0 14px 30px -20px rgba(120, 90, 55, 0.42), 0 2px 6px -4px rgba(120, 90, 55, 0.16);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.grid {
+  display: grid; gap: var(--gap, 5px);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cell {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: var(--cell); height: var(--cell); touch-action: none;
+  border-radius: var(--tile-radius, 8px);
+  /* 区块色走 CSS 变量，换色/换肤只改一处 */
+  background-color: var(--tint, #f3e8d6);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+/* 只在真正有鼠标的设备上做悬停浮起，触屏不做，避免点完还停在被放大的状态 */
+@media (hover: hover) and (pointer: fine) {
+  .cell:hover {
+    transform: scale(1.06);
+    box-shadow: 0 6px 14px -6px rgba(74, 59, 50, 0.38);
+    z-index: 3;
+  }
+}
+/* 棋子留一圈底色：缩到 80% 才能看出它落在哪个颜色区块里，100% 会把区块色吃掉 */
+.cell .piece { width: 80%; height: 80%; object-fit: contain; animation: pop 0.18s ease; }
+@keyframes pop { from { transform: scale(0.72); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+/* 假设标记：整体半透明，和正式落子/正式叉号拉开层级 */
+.cell .draft { width: 58%; height: 58%; opacity: 0.68; }
+.cell .draft.towel { width: 66%; height: 66%; opacity: 0.74; }
+.cell .towel-fallback {
+  width: 36%; height: 36%; border-radius: 50%; background: rgba(74, 59, 50, 0.32);
+}
+.cell .x { position: relative; width: 34%; height: 34%; opacity: 0.42; }
+.cell .x::before, .cell .x::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 100%; height: 2px;
+  border-radius: 2px; background: var(--ink);
+}
+.cell .x::before { transform: translate(-50%, -50%) rotate(45deg); }
+.cell .x::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.cell.shake { animation: shake 0.32s ease; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+.toast {
+  position: absolute; left: 50%; bottom: calc(var(--dock) + 14px); transform: translateX(-50%);
+  background: rgba(74, 59, 50, 0.92); color: #fff8ee; font-size: 12px; letter-spacing: 0.04em;
+  padding: 9px 16px; border-radius: 16px; opacity: 0; transition: opacity 0.2s ease;
+  pointer-events: none; z-index: 40;
+  /* 英/日/韩的提示比中文长，允许折行但最多两行，别顶出屏幕 */
+  max-width: min(86%, 360px); text-align: center; line-height: 1.45;
+}
+.toast.on { opacity: 1; }
+
+.dock {
+  height: calc(var(--dock) + env(safe-area-inset-bottom)); flex: none;
+  padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
+  display: flex; gap: 8px; align-items: stretch; background: var(--surface);
+  border-top: 1px solid #f6ecd9;
+}
+.dock button {
+  flex: 1; border-radius: 14px; background: var(--chip); border: 2px solid var(--chip-line);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; font-size: 11px; color: #b08052; font-weight: 700; letter-spacing: 0.02em;
+  position: relative;
+}
+.dock button .k { font-size: 10px; color: var(--muted-2); font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dock button[disabled] { opacity: 0.45; }
+.dock button .badge {
+  position: absolute; top: 5px; right: 6px; font-size: 8.5px; padding: 1px 4px;
+  border-radius: 6px; background: var(--accent); color: #fff; letter-spacing: 0;
+}
+.dock button.on { background: #fdeee0; border-color: var(--accent); color: #c07a3f; }
+.dock button.on::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 14px;
+  box-shadow: 0 0 0 2px rgba(233, 165, 92, 0.35);
+}
+
+/* ---------------- 提示卡（只盖标题栏，不碰棋盘和底栏） ---------------- */
+.hint-card {
+  position: absolute; left: 0; right: 0; top: 0; height: auto; max-height: var(--rail); z-index: 35;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  box-shadow: 0 10px 24px -18px rgba(120, 90, 55, 0.55);
+  display: flex; flex-direction: column; padding: 10px 14px 10px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  animation: dropdown 0.2s ease;
+}
+@keyframes dropdown { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 头部 / 正文 / 页脚：下拉提示和「怎么玩」弹窗共用同一套排版 */
+.hc-head { display: flex; align-items: center; gap: 8px; flex: none; }
+.hc-head b { font-size: 12.5px; letter-spacing: 0.06em; }
+.hc-head .close { margin-left: auto; font-size: 16px; color: var(--muted-2); padding: 2px 6px; }
+.hc-body {
+  margin-top: 6px; overflow-y: auto; font-size: 11.5px; line-height: 1.65; color: #8b7458;
+  -webkit-overflow-scrolling: touch; min-height: 0;
+}
+.hc-body p + p { margin-top: 4px; }
+.hc-body em { font-style: normal; color: #b08052; font-weight: 700; }
+/* 页脚署名：一条虚线分开，不抢正文 */
+.hc-foot {
+  flex: none; margin-top: 8px; padding-top: 7px;
+  border-top: 1px dashed rgba(176, 143, 106, 0.24);
+  font-size: 10px; color: var(--muted-2); letter-spacing: 0.02em;
+}
+/* 带署名的卡片长高一点点，正文可视区不被页脚挤掉 */
+.hint-card.with-foot { max-height: calc(var(--rail) + 52px); }
+/* 矮屏（320×568）上四语正文都在 200px 以内，给足高度就不用卡内滚动 */
+@media (max-height: 700px) {
+  .hint-card.with-foot { max-height: 250px; }
+}
+
+/* ---------------- 「怎么玩」说明：只盖棋盘区域 ----------------
+   挂在 .board-wrap 内部，inset:0 正好是棋盘那一块：
+   顶栏的倒计时 / 爱心、棋盘上方的规则条、底部操作栏都不会被压住。
+   位置和高度由棋盘区域自己撑出来，手机和桌面都不用另外量尺寸。 */
+.help-layer {
+  position: absolute; inset: 0; z-index: 44;
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px 12px;
+  background: rgba(74, 59, 50, 0.26);
+  animation: fade 0.16s ease;
+}
+.help-card {
+  width: 100%; max-width: 340px; max-height: 100%;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 16px 36px -22px rgba(120, 90, 55, 0.55);
+  display: flex; flex-direction: column; padding: 13px 16px 14px;
+}
+.help-card .hc-body { overscroll-behavior: contain; }
+
+/* ---------------- 弹窗 / 抽屉 ---------------- */
+.overlay {
+  position: absolute; inset: 0; z-index: 50; background: rgba(74, 59, 50, 0.34);
+  display: flex; align-items: center; justify-content: center; padding: 22px;
+  animation: fade 0.18s ease;
+}
+.card {
+  width: 100%; max-width: 330px; background: var(--surface); border-radius: 22px;
+  border: 1px solid var(--line); box-shadow: 0 10px 26px -16px rgba(120, 90, 55, 0.3);
+  padding: 20px 22px 18px; display: flex; flex-direction: column; align-items: center;
+  text-align: center;
+}
+.card img.art { width: 100%; max-width: 288px; }
+.card img.art.pieceart { width: 132px; max-width: 42%; margin: 2px auto 0; }
+.card h3 { font-size: 14px; letter-spacing: 0.06em; margin-top: 10px; font-weight: 800; }
+.card p { font-size: 11.5px; color: var(--muted); margin-top: 7px; line-height: 1.6; }
+.card .cta {
+  margin-top: 14px; width: 100%; height: 46px; border-radius: 14px; background: var(--accent);
+  color: #fff; font-size: 13.5px; font-weight: 800; letter-spacing: 0.12em;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 0 var(--accent-dark);
+}
+.card .cta:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--accent-dark); }
+.card .sub-actions { display: flex; gap: 10px; width: 100%; margin-top: 10px; }
+.card .sub-actions button {
+  flex: 1; height: 38px; border-radius: 12px; background: var(--chip);
+  border: 1px solid var(--chip-line); font-size: 11.5px; color: #b08052; font-weight: 700;
+}
+.card .tiny { font-size: 10px; color: var(--muted-2); margin-top: 8px; letter-spacing: 0.04em; }
+
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--surface);
+  border-radius: 24px 24px 0 0; border: 1px solid var(--line); border-bottom: 0;
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -14px 36px -24px rgba(120, 90, 55, 0.5); animation: up 0.22s ease;
+  max-height: 86%; display: flex; flex-direction: column;
+}
+@keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet .sh-head { display: flex; align-items: center; gap: 8px; flex: none; }
+.sheet .sh-head b { font-size: 13.5px; letter-spacing: 0.1em; }
+.sheet .sh-head .coins { margin-left: auto; font-size: 11px; color: #b08052; font-weight: 700; }
+.sheet .sh-head .close { font-size: 18px; color: var(--muted-2); padding: 0 4px; }
+.sheet .sh-sub { font-size: 10.5px; color: var(--muted-2); margin-top: 4px; letter-spacing: 0.04em; flex: none; }
+.skins { margin-top: 12px; overflow-y: auto; }
+.skin {
+  display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px;
+  border: 1px solid var(--line); background: #fffdf7; margin-bottom: 9px;
+}
+.skin.on { border-color: var(--accent); background: #fff8ec; }
+.skin .thumb {
+  width: 58px; height: 58px; border-radius: 14px; background: var(--soft);
+  display: flex; align-items: center; justify-content: center; flex: none;
+}
+.skin .thumb img { width: 92%; height: 92%; object-fit: contain; }
+.skin .info { flex: 1; min-width: 0; }
+.skin .info b { font-size: 12.5px; letter-spacing: 0.04em; }
+.skin .info p { font-size: 10.5px; color: var(--muted-2); margin-top: 3px; }
+.skin .act { display: flex; gap: 6px; flex: none; }
+.skin .act button {
+  height: 30px; padding: 0 10px; border-radius: 10px; font-size: 10.5px; font-weight: 700;
+  background: var(--chip); border: 1px solid var(--chip-line); color: #b08052;
+}
+.skin .act button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.skin .act button[disabled] { opacity: 0.45; }
+.skin .tagline { font-size: 10px; color: #94a37e; font-weight: 700; }
+
+/* ---------------- 教程 ---------------- */
+.tut-dim { position: absolute; inset: 0; z-index: 30; background: rgba(74, 59, 50, 0.42); pointer-events: none; }
+.cell.lit { position: relative; z-index: 31; opacity: 1 !important; }
+/* 高亮格不再各画一圈，改由 .tut-outline 沿整块外沿走一条细线 */
+.tut-outline { position: absolute; inset: 0; pointer-events: none; z-index: 33; }
+.grid.tut .cell { opacity: 0.5; }
+.dock button.lit { z-index: 31; box-shadow: 0 0 0 2px rgba(233, 165, 92, 0.9), 0 0 0 5px rgba(233, 165, 92, 0.12); }
+.tut-card {
+  position: absolute; left: 12px; right: 12px; top: calc(var(--topbar) + 8px); z-index: 32;
+  background: var(--surface); border-radius: 16px; border: 1px solid var(--line);
+  box-shadow: 0 10px 24px -18px rgba(120, 90, 55, 0.5); padding: 12px 14px;
+  display: flex; align-items: center; gap: 10px;
+}
+.tut-card .txt { flex: 1; font-size: 12px; line-height: 1.5; letter-spacing: 0.02em; }
+.tut-card .txt i { font-style: normal; color: var(--muted-2); font-size: 10px; display: block; margin-top: 2px; }
+.tut-card button {
+  flex: none; height: 34px; padding: 0 12px; border-radius: 10px; background: var(--accent);
+  color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em;
+}
+
+/* ---------------- 广告 ---------------- */
+.ad-card { align-items: center; }
+.ad-card .frame {
+  width: 100%; height: 150px; border-radius: 16px; background: linear-gradient(160deg, #f6e7c4, #f2d9b8);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: #a4774a; border: 1px solid #f0dcc0;
+}
+.ad-card .frame b { font-size: 12px; letter-spacing: 0.12em; }
+.ad-card .frame span { font-size: 10px; color: #b99b78; letter-spacing: 0.08em; }
+.ad-card .bar { width: 100%; height: 6px; border-radius: 999px; background: var(--soft); margin-top: 14px; overflow: hidden; }
+.ad-card .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.1s linear; }
+.ad-card .count { font-size: 10.5px; color: var(--muted-2); margin-top: 6px; letter-spacing: 0.06em; }
+
+
+/* ---------------- 体力 / 金币 / 计时（v4 新增） ---------------- */
+.home-top { width: 100%; display: flex; align-items: center; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 30px; padding: 0 10px; border-radius: 999px;
+  background: var(--chip); border: 1px solid var(--chip-line);
+  font-size: 11.5px; color: #b08052; font-weight: 700; white-space: nowrap;
+}
+.chip b { font-size: 12.5px; }
+.chip .st-max { font-size: 10px; color: var(--muted-2); }
+.chip.stamina i {
+  font-style: normal; font-size: 10px; color: var(--muted-2);
+  margin-left: 2px; font-variant-numeric: tabular-nums;
+}
+.chip.coins { margin-left: auto; }
+.chip.ad { color: #c07a3f; background: #fdeee0; border-color: #f0d3b4; }
+.chip.sm { height: 26px; padding: 0 8px; font-size: 11px; margin-left: auto; }
+.head .sub { margin-left: 8px; }
+/* 喝牛奶 + 通关进度：挪到“继续闯关”上方，别压在屏幕最底被浏览器条挡住 */
+.home-foot { width: 100%; flex: none; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.milk {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 12px; border-radius: 12px;
+  background: var(--chip); border: 1px solid var(--chip-line);
+  font-size: 11.5px; color: #b08052; font-weight: 700;
+}
+.milk i { font-style: normal; font-size: 10px; color: #94a37e; }
+.milk-icon { width: 22px; height: 22px; object-fit: contain; flex: none; }
+/* 静音开关：跟顶部 chip 同一套奶油色，方形圆角，避免和爱心/金币混在一起 */
+.sound-btn {
+  flex: none; width: 30px; height: 30px; padding: 0; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--chip); border: 1px solid var(--chip-line); color: #b08052;
+  transition: color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+.sound-btn svg { width: 17px; height: 17px; display: block; }
+.sound-btn.off { color: #cbb79c; }
+.sound-btn:active { transform: scale(0.94); }
+
+/* ---------------- 语言切换 ---------------- */
+/* 30×30 的方形按钮里只放当前语言缩写（中 / EN / 日 / 한），
+   点开是四语竖排菜单；宽度和静音键一致，首页顶排加进来也不会挤 */
+.lang-wrap { position: relative; flex: none; }
+.lang-btn { font-size: 10.5px; font-weight: 800; letter-spacing: 0; color: #b08052; }
+.lang-menu {
+  position: absolute; right: 0; top: calc(100% + 7px); z-index: 46;
+  min-width: 132px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 14px 30px -18px rgba(120, 90, 55, 0.5);
+  display: flex; flex-direction: column; gap: 2px;
+  animation: dropdown 0.16s ease;
+}
+.lang-menu button {
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
+  border-radius: 10px; font-size: 12.5px; color: #8b7458; white-space: nowrap;
+}
+.lang-menu button.on { background: var(--chip); color: #b08052; font-weight: 800; }
+.lang-menu .tick { margin-left: auto; color: var(--accent); font-size: 11px; }
+.home-foot .meta { margin: 0 0 0 auto; }
+.btn.resume { height: 58px; flex-direction: column; gap: 2px; }
+.btn.resume span { font-size: 15px; letter-spacing: 0.12em; }
+.btn.resume i {
+  font-style: normal; font-size: 10px; font-weight: 600;
+  letter-spacing: 0.04em; opacity: 0.88;
+}
+.timer {
+  flex: none; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+  color: #b08052; background: var(--chip); border: 1px solid var(--chip-line);
+  border-radius: 999px; padding: 3px 9px; letter-spacing: 0.04em;
+}
+.timer.warn {
+  color: #c9503d; background: #fdeee9; border-color: #f3cfc5;
+  animation: timerPulse 1s ease-in-out infinite;
+}
+@keyframes timerPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* 放错的格子：红色、不可消除的 × */
+.cell .x.red { width: 40%; height: 40%; opacity: 1; }
+.cell .x.red::before, .cell .x.red::after { height: 2.6px; background: #d05a45; }
+.cell .x.red { filter: drop-shadow(0 1px 2px rgba(208, 90, 69, 0.22)); }
+
+/* 已解完的区块：
+   1) 动物自己那一格 —— 同样保留原本的区块颜色，只把棋子缩到 80%，
+      让四周的淡色底露出来，一眼能认出它属于哪个色块；
+   2) 同区块其余格子 —— 保留原本的区块颜色，只盖一个很淡的 × 并上锁。
+   两处都不再铺 tile-onsen-water.png：那层蓝绿底会把区块色整个盖掉，
+   相邻的蓝/绿区块糊成一片，反而更难做题。 */
+.cell.water { pointer-events: none; }
+/* 已解区块里剩下的格子：极淡的 ×，示意“这格不用管了”，不抢颜色 */
+.cell .x.done { width: 26%; height: 26%; opacity: 0.26; }
+.cell .x.done::before, .cell .x.done::after { height: 2px; }
+.cell.locked { pointer-events: none; }
+
+
+/* 未解锁关卡：降饱和度 + 同色系小锁 */
+.lv-btn.locked { background: #faf2e4; border-color: #f2e6d2; }
+.lv-btn.locked .n { color: #cbb79c; display: flex; align-items: center; justify-content: center; }
+.lv-btn.locked .n svg { display: block; }
+.lv-btn.locked .d { color: #cbb79c; }
+
+/* 手机宽度下顶栏不放尺寸段：棋盘上方已写 11×11，标题优先留给关卡号 */
+@media (max-width: 480px) {
+  .topbar .title .tsize { display: none; }
+}
+
+@media (max-width: 360px) {
+  /* 320 宽且带广告入口时顶排有 5 个元素，间距收一档才不顶出内边距 */
+  .home-top { gap: 5px; }
+  .chip.stamina i { font-size: 9.5px; }
+  .topbar { gap: 4px; padding: 0 10px; }
+  /* 320 宽下同步收紧字号与按钮 */
+  .topbar .title { font-size: 10.5px; letter-spacing: 0; }
+  .topbar .icon-btn, .topbar .sound-btn { width: 30px; height: 30px; }
+  .timer { font-size: 10.5px; padding: 2px 6px; }
+  .hearts { gap: 2px; }
+  .hearts img { width: 15px; height: 15px; }
+  .chip { height: 28px; padding: 0 8px; font-size: 11px; }
+}
+
+@media (max-height: 700px) {
+  :root { --notice: 76px; --rail: 132px; }
+  .home h1 { font-size: 27px; }
+  .hero { max-height: 34vh; }
+}
+/* ---------------- 桌面 / 16:9 横屏 ----------------
+   手机布局原样不动，只在宽屏把容器放宽、字号与棋盘放大，
+   让 1280×720 / 1440×900 这类窗口一屏放得下，不用上下滚动。 */
+@media (min-width: 760px) {
+  body {
+    background: radial-gradient(120% 100% at 50% 0%, #fdf8ef 0%, #f6ebd9 55%, #f0e0ca 100%);
+  }
+  .app {
+    max-width: 660px;
+    box-shadow: 0 0 0 1px var(--line), 0 34px 80px -46px rgba(120, 90, 55, 0.62);
+  }
+  :root { --topbar: 64px; --notice: 92px; --dock: 104px; --rail: 168px; }
+
+  .home { padding: 22px 40px 20px; }
+  .home-top { gap: 10px; }
+  .hero-sheet { width: min(46vh, 360px); }
+  .home h1 { font-size: 40px; }
+  html[lang="en"] .home h1 { font-size: 34px; }
+  .desc { font-size: 13.5px; }
+  .btn { height: 62px; font-size: 17px; }
+  .btn.resume { height: 66px; }
+  .mini { height: 56px; font-size: 13.5px; }
+  .milk { height: 38px; font-size: 12.5px; }
+  .chip { height: 32px; font-size: 12px; }
+  .sound-btn { width: 32px; height: 32px; }
+
+  .topbar { padding: 0 20px; gap: 12px; }
+  .topbar .title { font-size: 15px; }
+  .notice { padding: 0 24px; }
+  .notice .rule-line { font-size: 13px; padding: 10px 16px; }
+  .notice .status { font-size: 11.5px; }
+  .dock { padding: 10px 18px 16px; gap: 12px; }
+  .dock button { font-size: 12.5px; }
+  .dock button .k { font-size: 11px; }
+
+  .card { max-width: 400px; padding: 24px 26px 22px; }
+  .card h3 { font-size: 16.5px; }
+  .card p { font-size: 12.5px; }
+  .card .cta { height: 52px; font-size: 15px; }
+  .card .sub-actions button { height: 42px; font-size: 12.5px; }
+  .card img.art { max-width: 320px; }
+
+  .hint-card { padding: 14px 24px; }
+  .hc-body { font-size: 12.5px; }
+  .hint-card.with-foot { max-height: calc(var(--rail) + 56px); }
+  .help-layer { padding: 10px 20px; }
+  .help-card { max-width: 400px; padding: 18px 22px; }
+
+  .tut-card { left: 26px; right: 26px; padding: 14px 18px; }
+  .tut-card .txt { font-size: 13px; }
+
+  /* 抽屉在桌面上改成居中卡片；用 left 计算而不是 translateX，
+     否则会和 @keyframes up 的 transform 打架 */
+  .sheet {
+    width: 520px; left: calc(50% - 260px); right: auto; bottom: 22px;
+    border-radius: 24px; border-bottom: 1px solid var(--line);
+  }
+  .skin .thumb { width: 64px; height: 64px; }
+  .skin .info b { font-size: 13.5px; }
+  .skin .info p { font-size: 11.5px; }
+  .toast { font-size: 13px; }
+}
+
+/* 16:9 但高度只有 720 上下：主图再收一点，保证按钮全部落在首屏 */
+@media (min-width: 760px) and (max-height: 800px) {
+  .hero-sheet { width: min(40vh, 320px); }
+  .home h1 { font-size: 33px; }
+  html[lang="en"] .home h1 { font-size: 29px; }
+  .desc { font-size: 12.5px; margin-top: 6px; }
+  .home .spacer { min-height: 2px; }
+  .row2 { margin-top: 10px; }
+}
+@media (min-width: 760px) and (min-height: 900px) {
+  .hero-sheet { width: min(50vh, 420px); }
+}
+
+@media (min-width: 760px) and (max-height: 660px) {
+  .home { padding: 12px 34px; }
+  .hero-sheet { width: min(28vh, 220px); }
+  .home h1 { font-size: 27px; }
+  .btn { height: 54px; }
+  .mini { height: 48px; }
+}
+
+/* 320×568 这类矮屏：主图与按钮再收一档，保证「继续闯关 + 开始新的一关 + 两个小按钮」
+   同时出现时也不用滚动。放在文件末尾，才能盖住上面 .home h1 / .desc 的基础值。 */
+@media (max-height: 620px) {
+  .hero-sheet { width: min(58vw, 186px); }
+  .home h1 { font-size: 24px; }
+  .desc { margin-top: 5px; font-size: 11.5px; }
+  .btn { height: 50px; font-size: 15px; }
+  .btn.resume { height: 52px; }
+  .mini { height: 46px; }
+  .row2 { margin-top: 10px; }
+}
+
+/* 桌面矮窗口 + 同时有「继续闯关」：主图、标题、按钮各收一档，
+   保证最底下「皮肤衣柜 / 选关」也在首屏内（1248×671 实测差 40 多像素）。
+   只在 has-run（有存档可继续）时收紧，新档首页的观感不变。 */
+@media (min-width: 760px) and (max-height: 800px) {
+  .home.has-run .hero-sheet { width: min(30vh, 232px); }
+  .home.has-run h1 { font-size: 29px; }
+  html[lang="en"] .home.has-run h1 { font-size: 25px; }
+  .home.has-run .desc { margin-top: 4px; font-size: 12px; }
+  .home.has-run .home-foot { margin-bottom: 8px; }
+  .home.has-run .btn { height: 56px; }
+  .home.has-run .btn.resume { height: 60px; }
+  .home.has-run .mini { height: 48px; }
+  .home.has-run .row2 { margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
+}
