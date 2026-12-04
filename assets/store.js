@@ -64,6 +64,33 @@ export const SKINS = [
     win: "win-duck.webp",
     revive: "revive-duck.webp",
   },
+  {
+    id: "seal",
+    file: "piece-seal.png",
+    price: 350,
+    home: "home-seal.webp",
+    sheet: "home-seal-sheet.webp",
+    win: "win-seal.webp",
+    revive: "revive-seal.webp",
+  },
+  {
+    id: "pig",
+    file: "piece-pig.png",
+    price: 400,
+    home: "home-pig.webp",
+    sheet: "home-pig-sheet.webp",
+    win: "win-pig.webp",
+    revive: "revive-pig.webp",
+  },
+  {
+    id: "gold-pig",
+    file: "piece-gold-pig.png",
+    price: 1200,
+    home: "home-gold-pig.webp",
+    sheet: "home-gold-pig-sheet.webp",
+    win: "win-gold-pig.webp",
+    revive: "revive-gold-pig.webp",
+  },
 ];
 
 let state = null;
