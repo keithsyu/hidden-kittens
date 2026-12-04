@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const core = await import(pathToFileURL(path.join(root, "src/core/index.js")).href);
+const audioMod = await import(pathToFileURL(path.join(root, "src/adapters/audio.js")).href);
 
 let failed = 0;
 function ok(name, cond, extra = "") {
@@ -112,6 +113,284 @@ console.log("─".repeat(48));
   ok("200 关都是唯一解", bad.length === 0, bad.join(","));
   const mismatch = core.LEVELS.filter((lv) => !lv.solution.every((i) => Number.isInteger(i)));
   ok("解法数据完整", mismatch.length === 0);
+}
+
+/* ---------- 切后台停音频 ---------- */
+{
+  const { planPageAudio, documentIsHidden, createAudio, createWebBackend, attachPageAudioGuards } = audioMod;
+
+  const playing = { muted: false, wantBgm: true, bgmPlaying: true, held: false };
+  const held = planPageAudio(playing, true);
+  ok("正在播放时切后台会记住续播", held.held === true && held.suspend === true && held.resumeBgm === false);
+  const still = planPageAudio({ ...playing, bgmPlaying: false, held: true }, true);
+  ok("连续切后台不会忘掉续播", still.held === true);
+  const back = planPageAudio({ muted: false, wantBgm: true, bgmPlaying: false, held: true }, false);
+  ok("回到前台且未静音才续 BGM", back.resumeBgm === true && back.held === false);
+  ok("静音时不记住 BGM", planPageAudio({ ...playing, muted: true }, true).held === false);
+  ok("没在播回来不自动开", planPageAudio({ muted: false, wantBgm: true, bgmPlaying: false, held: false }, false).resumeBgm === false);
+  ok(
+    "挂起期间被静音则回来不续",
+    planPageAudio({ muted: true, wantBgm: true, bgmPlaying: false, held: true }, false).resumeBgm === false
+  );
+  ok("pauseBgm 之后不续", planPageAudio({ muted: false, wantBgm: false, bgmPlaying: true, held: false }, true).held === false);
+  ok("不可见：hidden 或 visibilityState", documentIsHidden({ hidden: true }) && documentIsHidden({ visibilityState: "hidden" }));
+  ok("可见页不是 hidden", documentIsHidden({ hidden: false, visibilityState: "visible" }) === false);
+
+  function mockBackend() {
+    const calls = [];
+    let playingNow = false;
+    return {
+      calls,
+      unlock: async () => {
+        calls.push("unlock");
+        return true;
+      },
+      startBgm: async () => {
+        calls.push("start");
+        playingNow = true;
+        return true;
+      },
+      stopBgm: () => {
+        calls.push("stop");
+        playingNow = false;
+      },
+      isBgmPlaying: () => playingNow,
+      suspendForPage: () => {
+        calls.push("suspend");
+        playingNow = false;
+      },
+      resumeForPage: (bgm) => {
+        calls.push(`resume:${bgm}`);
+        playingNow = !!bgm;
+      },
+      kickAfterReturn: (bgm) => {
+        calls.push(`kick:${bgm}`);
+        if (bgm) playingNow = true;
+      },
+      sfx() {
+        calls.push("sfx");
+      },
+      get playing() {
+        return playingNow;
+      },
+    };
+  }
+
+  const live = mockBackend();
+  const on = createAudio({ backend: live, storage: null, muted: false });
+  await on.unlock();
+  ok("未静音解锁会开 BGM", live.playing === true);
+  on.toggleMute();
+  ok("静音关掉 BGM", on.muted === true && live.playing === false);
+  on.toggleMute();
+  ok("取消静音会再开", on.muted === false && live.playing === true);
+  on.onPageHidden();
+  ok("播放中切走会 suspend", live.calls.includes("suspend") && live.playing === false && on.pageHidden === true);
+  on.onPageHidden();
+  on.onPageVisible();
+  ok("切走再回来会续播", live.calls.includes("resume:true") && live.playing === true);
+  on.onPageVisible();
+  ok("没在后台时 visible 是空操作", live.calls.filter((c) => c === "resume:true").length === 1);
+
+  const quiet = mockBackend();
+  const muted = createAudio({ backend: quiet, storage: null, muted: true });
+  await muted.unlock();
+  ok("静音解锁不开 BGM", quiet.playing === false);
+  muted.onPageHidden();
+  muted.onPageVisible();
+  ok("静音用户回来不自动开", quiet.calls.includes("resume:false") && quiet.playing === false);
+
+  const idle = mockBackend();
+  const never = createAudio({ backend: idle, storage: null, muted: false });
+  never.onPageHidden();
+  never.onPageVisible();
+  ok("从没播过回来不自动开", idle.calls.includes("resume:false") && idle.playing === false);
+
+  const paused = mockBackend();
+  const heldOff = createAudio({ backend: paused, storage: null, muted: false });
+  await heldOff.unlock();
+  heldOff.pauseBgm();
+  heldOff.onPageHidden();
+  heldOff.onPageVisible();
+  ok("pauseBgm 之后回来仍关闭", paused.playing === false && paused.calls.includes("resume:false"));
+
+  const hiddenTap = mockBackend();
+  const buried = createAudio({ backend: hiddenTap, storage: null, muted: false });
+  await buried.unlock();
+  const n = hiddenTap.calls.length;
+  buried.onPageHidden();
+  await buried.unlock();
+  buried.playSfx("button");
+  ok("后台里的点击和音效不会重新出声", hiddenTap.calls.length === n + 1 && hiddenTap.calls.at(-1) === "suspend");
+
+  class FakeCtx {
+    constructor() {
+      this.state = "suspended";
+      this.currentTime = 0;
+      this.destination = {};
+      this.master = null;
+      FakeCtx.latest = this;
+    }
+    createGain() {
+      this.master = { gain: { value: 1 }, connect() {} };
+      return this.master;
+    }
+    resume() {
+      this.state = "running";
+      return Promise.resolve();
+    }
+    suspend() {
+      this.state = "suspended";
+      return Promise.resolve();
+    }
+  }
+  class FakeAudio {
+    constructor() {
+      this.paused = true;
+      this.ended = false;
+      this.volume = 1;
+      this.muted = false;
+      this.loop = false;
+      this.src = "";
+      FakeAudio.latest = this;
+    }
+    play() {
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() {
+      this.paused = true;
+    }
+    addEventListener() {}
+  }
+
+  const fakeNav = {
+    audioSession: { type: "auto" },
+    mediaSession: { playbackState: "playing" },
+  };
+  {
+    const backend = createWebBackend({
+      bgmUrl: "bgm.mp3",
+      AudioImpl: FakeAudio,
+      audioContextImpl: FakeCtx,
+      nav: fakeNav,
+    });
+    await backend.unlock();
+    ok("解锁后 AudioContext 在跑且还没开 BGM", FakeCtx.latest.state === "running" && backend.isBgmPlaying() === false);
+    await backend.startBgm();
+    const node = FakeAudio.latest;
+    ok("BGM 元素在播", backend.isBgmPlaying() && node.paused === false && node.volume === 0.4);
+    backend.suspendForPage();
+    ok(
+      "切后台立刻暂停并静音元素",
+      node.paused === true && node.muted === true && node.volume === 0 && backend.isBgmPlaying() === false
+    );
+    ok(
+      "切后台 suspend 上下文并清掉媒体会话",
+      FakeCtx.latest.state === "suspended" && fakeNav.mediaSession.playbackState === "none"
+    );
+    ok("切后台音频会话改为 ambient", fakeNav.audioSession.type === "ambient");
+    await backend.resumeForPage(true);
+    ok("回来后续播并还原音量", node.paused === false && node.muted === false && node.volume === 0.4);
+    ok("回来还原 audioSession", fakeNav.audioSession.type === "auto");
+    backend.suspendForPage();
+    await backend.resumeForPage(false);
+    ok("不该续播时元素保持暂停", node.paused === true);
+    await backend.kickAfterReturn(false);
+    ok("回来重试也不会强行开音乐", node.paused === true);
+    const kicked = await backend.kickAfterReturn(true);
+    ok("明确要求时重试可以再开", kicked === true && node.paused === false);
+
+    let release = null;
+    class SlowAudio extends FakeAudio {
+      constructor() {
+        super();
+        SlowAudio.latest = this;
+      }
+      play() {
+        return new Promise((resolve) => {
+          release = () => {
+            this.paused = false;
+            resolve();
+          };
+        });
+      }
+    }
+    const slow = createWebBackend({ bgmUrl: "bgm.mp3", AudioImpl: SlowAudio, audioContextImpl: FakeCtx });
+    const pending = slow.startBgm();
+    ok("play 未落定也算正在播", slow.isBgmPlaying() === true);
+    slow.suspendForPage();
+    release();
+    const started = await pending;
+    ok("切后台会取消还没落定的 play", started === false && SlowAudio.latest.paused === true);
+
+    const sfxOnly = createWebBackend({ bgmUrl: "bgm.mp3", AudioImpl: FakeAudio, audioContextImpl: FakeCtx });
+    await sfxOnly.unlock();
+    sfxOnly.suspendForPage();
+    await sfxOnly.resumeForPage(false);
+    ok("只开过音效上下文时回来不创建 BGM", sfxOnly.isBgmPlaying() === false);
+  }
+
+  class RecordingCtx extends FakeCtx {
+    constructor() {
+      super();
+      RecordingCtx.latest = this;
+    }
+  }
+  const recorded = createWebBackend({
+    bgmUrl: "bgm.mp3",
+    AudioImpl: FakeAudio,
+    audioContextImpl: RecordingCtx,
+  });
+  await recorded.unlock();
+  ok("上下文音量初始为 0.9", RecordingCtx.latest.master.gain.value === 0.9 && RecordingCtx.latest.state === "running");
+  await recorded.startBgm();
+  recorded.suspendForPage();
+  ok("切后台主音量为 0 且上下文 suspended", RecordingCtx.latest.master.gain.value === 0 && RecordingCtx.latest.state === "suspended");
+  await recorded.resumeForPage(true);
+  ok("回来主音量还原且上下文 running", RecordingCtx.latest.master.gain.value === 0.9 && RecordingCtx.latest.state === "running");
+
+  const log = [];
+  const api = {
+    onPageHidden: () => log.push("hide"),
+    onPageVisible: () => log.push("show"),
+  };
+  const doc = new EventTarget();
+  const win = new EventTarget();
+  doc.hidden = false;
+  doc.visibilityState = "visible";
+  doc.webkitHidden = false;
+  const detach = attachPageAudioGuards(api, { document: doc, window: win });
+  doc.hidden = true;
+  doc.visibilityState = "hidden";
+  doc.dispatchEvent(new Event("visibilitychange"));
+  ok("visibility hidden 会停播", log.at(-1) === "hide");
+  doc.hidden = false;
+  doc.visibilityState = "visible";
+  doc.dispatchEvent(new Event("visibilitychange"));
+  ok("visibility visible 会恢复", log.at(-1) === "show");
+  win.dispatchEvent(new Event("pagehide"));
+  ok("pagehide 会停播", log.at(-1) === "hide");
+  doc.hidden = true;
+  doc.visibilityState = "hidden";
+  win.dispatchEvent(new Event("pageshow"));
+  ok("文档仍 hidden 时 pageshow 不续播", log.at(-1) === "hide");
+  doc.dispatchEvent(new Event("freeze"));
+  ok("freeze 会停播", log.at(-1) === "hide");
+  doc.hidden = false;
+  doc.visibilityState = "visible";
+  doc.dispatchEvent(new Event("resume"));
+  ok("回到可见才会 resume", log.at(-1) === "show");
+  doc.webkitHidden = true;
+  doc.dispatchEvent(new Event("webkitvisibilitychange"));
+  ok("webkit 前缀的 hidden 也会停播", log.at(-1) === "hide");
+  detach();
+  const nLog = log.length;
+  doc.hidden = false;
+  doc.webkitHidden = false;
+  doc.visibilityState = "visible";
+  doc.dispatchEvent(new Event("visibilitychange"));
+  ok("卸掉监听后不再响应", log.length === nLog);
 }
 
 console.log("─".repeat(48));
