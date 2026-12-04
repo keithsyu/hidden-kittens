@@ -74,16 +74,13 @@ const zh = {
   /* 选关 */
   "levels.title": "选 关",
   "levels.set": "第 {n} 组",
-  "diff.简单": "简单",
-  "diff.正常": "正常",
-  "diff.困难": "困难",
 
   /* 棋盘 */
   "play.level": "第 {n} 关",
+  "play.stage": "第 {n} 关 · {size}×{size}",
   "play.rulesAria": "玩法",
   "play.ruleLine": "每行 · 每列 · 每块，只留 <b>1 只</b>{animal}",
   "play.hypoLine": "点一下<em>虚线圆</em>，点两下<em>毛巾</em>，点三下<em>清空</em>",
-  "play.status": "{name} · {diff} · {size}",
   "play.progress": "{n} / {total} 只",
 
   "dock.clear": "清除",
@@ -256,15 +253,12 @@ const en = {
 
   "levels.title": "Levels",
   "levels.set": "Set {n}",
-  "diff.简单": "Easy",
-  "diff.正常": "Normal",
-  "diff.困难": "Hard",
 
   "play.level": "Stage {n}",
+  "play.stage": "Stage {n} · {size}×{size}",
   "play.rulesAria": "How to play",
   "play.ruleLine": "One {animal} per row · column · block",
   "play.hypoLine": "Tap: <em>circle</em> → <em>towel</em> → <em>clear</em>",
-  "play.status": "{name} · {diff} · {size}",
   "play.progress": "{n} / {total}",
 
   "dock.clear": "Clear",
@@ -426,15 +420,12 @@ const ja = {
 
   "levels.title": "ステージ",
   "levels.set": "グループ {n}",
-  "diff.简单": "やさしい",
-  "diff.正常": "ふつう",
-  "diff.困难": "むずかしい",
 
   "play.level": "ステージ {n}",
+  "play.stage": "ステージ {n} · {size}×{size}",
   "play.rulesAria": "あそびかた",
   "play.ruleLine": "たて・よこ・同色で{animal}は<b>1匹</b>",
   "play.hypoLine": "1回<em>丸</em>・2回<em>タオル</em>・3回<em>消去</em>",
-  "play.status": "{name} · {diff} · {size}",
   "play.progress": "{n} / {total} 匹",
 
   "dock.clear": "消す",
@@ -596,15 +587,12 @@ const ko = {
 
   "levels.title": "레벨",
   "levels.set": "{n}번째 묶음",
-  "diff.简单": "쉬움",
-  "diff.正常": "보통",
-  "diff.困难": "어려움",
 
   "play.level": "{n}단계",
+  "play.stage": "{n}단계 · {size}×{size}",
   "play.rulesAria": "게임 방법",
   "play.ruleLine": "가로·세로·블록마다 {animal} <b>1마리</b>",
   "play.hypoLine": "한 번 <em>동그라미</em>, 두 번 <em>수건</em>, 세 번 <em>지우기</em>",
-  "play.status": "{name} · {diff} · {size}",
   "play.progress": "{n} / {total}",
 
   "dock.clear": "지우기",

@@ -211,16 +211,18 @@ export function nextId() {
 }
 
 /** 通关：记进度、解锁下一关、给金币奖励；返回 {fresh, reward, coins} */
-export function clearLevel(id, difficulty, elapsedMs) {
+export function clearLevel(id, levelOrElapsed, maybeElapsedMs) {
   const s = load();
   const fresh = !s.cleared[id];
   s.cleared[id] = 1;
-  if (!s.best[id] || elapsedMs < s.best[id]) s.best[id] = elapsedMs;
+  const elapsedMs = typeof levelOrElapsed === "number" ? levelOrElapsed : Number(maybeElapsedMs) || 0;
+  if (!s.best[id] || (elapsedMs > 0 && elapsedMs < s.best[id])) s.best[id] = elapsedMs;
 
   const idx = LEVELS.findIndex((l) => l.id === id);
+  const level = idx >= 0 ? LEVELS[idx] : typeof levelOrElapsed === "object" ? levelOrElapsed : null;
   if (idx >= 0) s.unlocked = Math.max(s.unlocked, Math.min(LEVELS.length - 1, idx + 1));
 
-  const reward = clearRewardOf(difficulty);
+  const reward = clearRewardOf(level || 5);
   s.coins += reward;
   s.run = null;
   persist();

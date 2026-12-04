@@ -150,7 +150,6 @@ const clockText = (sec) => {
   const s = Math.max(0, Math.round(sec));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
-const diffLabel = (d) => t(`diff.${d}`);
 
 // 皮肤大图：文件存在就用它；万一缺图，onerror 换成该皮肤的棋子图放大顶上
 const artImg = (file, cls) => `<img class="${cls}" src="${ART}${file}" data-fb="${skinFile()}" alt="" />`;
@@ -296,15 +295,16 @@ function screenLevels() {
           <div class="wave"><span class="tag">${t("levels.set", { n: wi + 1 })}</span><span class="rule"></span></div>
           <div class="grid-lv">
             ${w
-              .map((lv) => {
-                const idx = LEVELS.indexOf(lv);
+              .map((lv, wiIdx) => {
+                const idx = wi * 4 + wiIdx;
                 const locked = idx > s.unlocked;
+                const challenge = !!lv.challenge || idx % 4 === 3;
                 return `
-              <button class="lv-btn ${lv.difficulty === "困难" ? "hard" : ""} ${
+              <button class="lv-btn ${challenge ? "hard" : ""} ${
                   s.cleared[lv.id] ? "done" : ""
                 } ${locked ? "locked" : ""}" data-act="open" data-id="${lv.id}">
                 <span class="n">${locked ? LOCK_ICON : Number(lv.id)}</span>
-                <span class="d">${diffLabel(lv.difficulty)}</span>
+                <span class="d">${lv.size}×${lv.size}</span>
               </button>`;
               })
               .join("")}
@@ -321,7 +321,7 @@ function screenLevels() {
 function screenPlay(id, opts = {}) {
   const level = byId.get(id) || LEVELS[0];
   const idx = LEVELS.indexOf(level);
-  const limit = timeLimitOf(level.difficulty);
+  const limit = timeLimitOf(level);
   const tutorial = !!opts.tutorial;
   const s = S.get();
 
@@ -362,7 +362,7 @@ function screenPlay(id, opts = {}) {
     <div class="screen play">
       <div class="topbar">
         <button class="icon-btn" data-act="back" aria-label="${t("common.back")}">‹</button>
-        <div class="title">${t("play.level", { n: idx + 1 })}</div>
+        <div class="title">${stageTitleHTML(level, idx)}</div>
         <div class="timer" data-timer>${clockText(board.timeLeft)}</div>
         <div class="hearts" data-hearts></div>
         <button class="icon-btn" data-act="rules" aria-label="${t("play.rulesAria")}">?</button>
@@ -402,11 +402,9 @@ function screenPlay(id, opts = {}) {
   syncGameplay();
 }
 
-/** 棋盘上方那行小字：中文带关卡名，其他语言只留难度和尺寸（关卡名是中文意象，硬翻反而怪） */
+/** 棋盘上方那行小字：只保留干净的尺寸信息 */
 function statusLine(level) {
-  const size = `${level.size}×${level.size}`;
-  if (i18n.lang === "zh") return t("play.status", { name: level.name, diff: diffLabel(level.difficulty), size });
-  return `${diffLabel(level.difficulty)} · ${size}`;
+  return `${level.size}×${level.size}`;
 }
 
 function buildBoard() {
@@ -562,6 +560,7 @@ function syncGameplay() {
 function startClock() {
   stopClock();
   if (!game) return;
+  if (game.level.id === TUTORIAL_ID) return; // 第 1 关新手引导关暂停计时，避免新玩家超时
   clock = setInterval(() => {
     if (!game || game.board.done || tut) return;
     if (app.querySelector(".overlay, .help-layer")) return; // 弹窗 / 说明卡打开时暂停倒计时
@@ -1098,9 +1097,17 @@ function restartLevel() {
   screenPlay(game.level.id, { restart: true });
 }
 
-/** 关卡名只对中文显示；其他语言用「Stage N」占位，避免硬翻中文意象 */
+/** 关卡标题统一只保留干净格式：第 64 关 · 7×7 / Stage 64 · 7×7 等 */
 function stageName(level, idx) {
-  return i18n.lang === "zh" ? level.name : t("play.level", { n: idx + 1 });
+  return t("play.stage", { n: idx + 1, size: level.size });
+}
+
+/** 顶栏标题：尺寸单独成段，窄屏靠 CSS 隐掉（棋盘上方已经有 11×11，不必挤在这里） */
+function stageTitleHTML(level, idx) {
+  return (
+    `<span class="tname">${t("play.level", { n: idx + 1 })}</span>` +
+    `<span class="tsize"> · ${level.size}×${level.size}</span>`
+  );
 }
 
 /* ------------------------------ 通关 ------------------------------ */
@@ -1117,7 +1124,7 @@ function win() {
   stopClock();
   const level = game.level;
   const elapsed = Date.now() - game.startedAt;
-  const { reward, coins } = S.clearLevel(level.id, level.difficulty, elapsed);
+  const { reward, coins } = S.clearLevel(level.id, level, elapsed);
   const idx = game.index;
   const isLast = idx >= LEVELS.length - 1;
   const next = LEVELS[Math.min(idx + 1, LEVELS.length - 1)].id;

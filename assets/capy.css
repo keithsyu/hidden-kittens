@@ -244,11 +244,14 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
 /* ---------------- 棋盘页 ---------------- */
 .play { overflow: hidden; }
 .topbar {
-  height: var(--topbar); flex: none; display: flex; align-items: center; gap: 10px;
-  padding: 0 14px; padding-top: env(safe-area-inset-top);
+  height: var(--topbar); flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 0 12px; padding-top: env(safe-area-inset-top);
   height: calc(var(--topbar) + env(safe-area-inset-top));
 }
-.topbar .title { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; white-space: nowrap; }
+.topbar .title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  font-size: 12.5px; font-weight: 800; letter-spacing: 0.03em; white-space: nowrap;
+}
 .topbar .grow { flex: 1; }
 .hearts { display: flex; gap: 3px; }
 .hearts img { width: 19px; height: 19px; }
@@ -607,13 +610,19 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
 .lv-btn.locked .n svg { display: block; }
 .lv-btn.locked .d { color: #cbb79c; }
 
+/* 手机宽度下顶栏不放尺寸段：棋盘上方已写 11×11，标题优先留给关卡号 */
+@media (max-width: 480px) {
+  .topbar .title .tsize { display: none; }
+}
+
 @media (max-width: 360px) {
   /* 320 宽且带广告入口时顶排有 5 个元素，间距收一档才不顶出内边距 */
   .home-top { gap: 5px; }
   .chip.stamina i { font-size: 9.5px; }
-  .topbar { gap: 5px; }
-  /* 日文「ステージ 97」比「第 97 关」宽一倍，320 下必须同时收字距和字号 */
-  .topbar .title { font-size: 11.5px; letter-spacing: 0.02em; }
+  .topbar { gap: 4px; padding: 0 10px; }
+  /* 320 宽下同步收紧字号与按钮 */
+  .topbar .title { font-size: 10.5px; letter-spacing: 0; }
+  .topbar .icon-btn, .topbar .sound-btn { width: 30px; height: 30px; }
   .timer { font-size: 10.5px; padding: 2px 6px; }
   .hearts { gap: 2px; }
   .hearts img { width: 15px; height: 15px; }

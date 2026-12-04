@@ -15,15 +15,54 @@ export const REVIVE_COST = 120; // 花金币满血复活
 export const EXTEND_COST = 80; // 花金币续时
 export const EXTEND_SECONDS = 60;
 
-export const TIME_LIMIT = { 简单: 120, 正常: 180, 困难: 240 };
-export const CLEAR_REWARD = { 简单: 15, 正常: 20, 困难: 35 };
+export const TIME_LIMIT_BY_SIZE = {
+  small: 150, // 7×7 以下（5×5、6×6）：2 分 30 秒
+  medium: 210, // 7×7 ~ 9×9：3 分 30 秒
+  large: 270, // 10×10 及以上：4 分 30 秒
+};
 
-export function timeLimitOf(difficulty) {
-  return TIME_LIMIT[difficulty] || TIME_LIMIT["正常"];
+export const CLEAR_REWARD_BY_SIZE = {
+  5: 15,
+  6: 18,
+  7: 22,
+  8: 26,
+  9: 30,
+  10: 35,
+  11: 40,
+};
+export const CHALLENGE_BONUS = 15;
+
+export function isChallengeLevel(levelOrId, index = -1) {
+  if (typeof levelOrId === "object" && levelOrId !== null) {
+    if (typeof levelOrId.challenge === "boolean") return levelOrId.challenge;
+    if (typeof levelOrId.id === "string") {
+      const n = Number(levelOrId.id);
+      if (Number.isFinite(n) && n > 0) return n % 4 === 0;
+    }
+  }
+  if (index >= 0) return index % 4 === 3;
+  return false;
 }
 
-export function clearRewardOf(difficulty) {
-  return CLEAR_REWARD[difficulty] || CLEAR_REWARD["正常"];
+export function timeLimitOf(sizeOrLevel) {
+  const size =
+    typeof sizeOrLevel === "object" && sizeOrLevel !== null
+      ? Number(sizeOrLevel.size)
+      : Number(sizeOrLevel);
+  if (!Number.isFinite(size) || size < 7) return TIME_LIMIT_BY_SIZE.small;
+  if (size <= 9) return TIME_LIMIT_BY_SIZE.medium;
+  return TIME_LIMIT_BY_SIZE.large;
+}
+
+export function clearRewardOf(levelOrSize, isChallenge = false) {
+  if (typeof levelOrSize === "object" && levelOrSize !== null) {
+    const size = Number(levelOrSize.size) || 5;
+    const base = CLEAR_REWARD_BY_SIZE[size] || (size >= 11 ? 40 : 15);
+    return base + (isChallengeLevel(levelOrSize) ? CHALLENGE_BONUS : 0);
+  }
+  const size = Number(levelOrSize) || 5;
+  const base = CLEAR_REWARD_BY_SIZE[size] || (size >= 11 ? 40 : 15);
+  return base + (isChallenge ? CHALLENGE_BONUS : 0);
 }
 
 /* ------------------------------ 体力 ------------------------------ */

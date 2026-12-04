@@ -79,12 +79,37 @@ console.log("─".repeat(48));
 
   const s3 = core.normalizeSave({ ...core.defaultSave(), run: { id: "999", board: {} } }, 1_800_000_000_000);
   ok("非法关卡快照被丢弃", s3.run === null);
+
+  const s4 = core.normalizeSave(
+    {
+      ...core.defaultSave(),
+      cleared: { "001": 1, "100": 1 },
+      unlocked: 99,
+      coins: 500,
+      owned: { default: true, duck: true },
+      skin: "duck",
+      run: { id: "002", board: { cats: [99], reds: [], marks: [], drafts: [], towels: [], water: [], hearts: 3, timeLeft: 100 } },
+    },
+    1_800_000_000_000
+  );
+  ok("旧存档升级 200 关保留进度并解锁 101 关", s4.unlocked === 100 && s4.coins === 500 && s4.skin === "duck");
+  ok("重排后错位残局快照被安全清理", s4.run === null);
 }
 
-/* ---------- 100 关唯一解 ---------- */
+/* ---------- 计时与奖励 ---------- */
 {
+  const { timeLimitOf, clearRewardOf, LEVELS } = core;
+  ok("5×5 / 6×6 倒计时 150s", timeLimitOf(5) === 150 && timeLimitOf(6) === 150);
+  ok("7×7 ~ 9×9 倒计时 210s", timeLimitOf(7) === 210 && timeLimitOf(9) === 210);
+  ok("10×10 及以上倒计时 270s", timeLimitOf(10) === 270 && timeLimitOf(11) === 270);
+  ok("挑战关金币高于常规关", clearRewardOf(LEVELS[3]) > clearRewardOf(LEVELS[0]));
+}
+
+/* ---------- 200 关唯一解 ---------- */
+{
+  ok("总关卡数为 200", core.LEVELS.length === 200, `got ${core.LEVELS.length}`);
   const bad = core.LEVELS.filter((lv) => core.countSolutions(lv, 2) !== 1).map((l) => l.id);
-  ok("100 关都是唯一解", bad.length === 0, bad.join(","));
+  ok("200 关都是唯一解", bad.length === 0, bad.join(","));
   const mismatch = core.LEVELS.filter((lv) => !lv.solution.every((i) => Number.isInteger(i)));
   ok("解法数据完整", mismatch.length === 0);
 }

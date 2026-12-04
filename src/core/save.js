@@ -88,28 +88,37 @@ export function normalizeSave(raw, now = Date.now()) {
   });
   s.unlocked = Math.min(LEVELS.length - 1, unlocked);
 
-  // 局内快照：关卡还存在、格子数对得上才认
+  // 局内快照：关卡还存在、格子数与解法都能对上才认（重排关卡后不保留错位的残局，但保留已通关/金币/皮肤进度）
   const run = raw.run;
   if (isObj(run) && typeof run.id === "string") {
     const level = LEVELS.find((l) => l.id === run.id);
     const b = run.board;
-    if (level && isObj(b) && Array.isArray(b.cats)) {
+    const totalCells = level ? level.size * level.size : 0;
+    const solSet = level ? new Set(level.solution) : null;
+    const validCats =
+      level &&
+      isObj(b) &&
+      Array.isArray(b.cats) &&
+      b.cats.every((i) => Number.isInteger(i) && i >= 0 && i < totalCells && solSet.has(i));
+    const validReds =
+      validCats &&
+      (!Array.isArray(b.reds) ||
+        b.reds.every((i) => Number.isInteger(i) && i >= 0 && i < totalCells && !solSet.has(i)));
+    if (level && validReds) {
+      const limit = timeLimitOf(level);
       s.run = {
         id: run.id,
         at: num(run.at, now),
         freeHint: !!run.freeHint,
         board: {
-          cats: b.cats.filter((i) => Number.isInteger(i) && i >= 0 && i < level.size * level.size),
+          cats: b.cats.slice(),
           reds: Array.isArray(b.reds) ? b.reds : [],
           marks: Array.isArray(b.marks) ? b.marks : [],
           drafts: Array.isArray(b.drafts) ? b.drafts : [],
           towels: Array.isArray(b.towels) ? b.towels : [],
           water: Array.isArray(b.water) ? b.water : [],
           hearts: Math.max(0, Math.min(MAX_HEARTS, Math.floor(num(b.hearts, MAX_HEARTS)))),
-          timeLeft: Math.max(
-            0,
-            Math.min(timeLimitOf(level.difficulty) + 600, Math.floor(num(b.timeLeft, timeLimitOf(level.difficulty))))
-          ),
+          timeLeft: Math.max(0, Math.min(limit + 600, Math.floor(num(b.timeLeft, limit)))),
           hypo: !!b.hypo,
           done: false,
         },

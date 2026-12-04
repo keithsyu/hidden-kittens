@@ -6,11 +6,11 @@
  *
  * 校验项：
  *   1. 每关恰好 1 个严格解（行/列/区各 1，八向不相邻）
- *   2. 简单 / 正常：逻辑深度 0（不靠猜）
- *      困难：逻辑深度 <= 1
+ *   2. 第 1~3 关（常规顺畅关）：逻辑深度 0（不靠猜）
+ *      第 4 关（高难度挑战关）：逻辑深度 === 1（恰好 1 步逻辑假设，无需盲猜）
  *   3. 数据自洽：regions 长度、区号连续、solution 与 regions 匹配
- *   4. 100 关无同构（旋转/镜像 + 颜色重编号后不重复）
- *   5. 每 4 关一组：3 关简单/正常 + 1 关困难
+ *   4. 200 关无同构（旋转/镜像 + 颜色重编号后不重复）
+ *   5. 每 4 关一组：3 关常规顺畅关 + 1 关高难度挑战关
  *   6. 每组四关尺寸完全一致（最小 5×5，不允许同组混入不同尺寸）
  */
 import { readFileSync } from "node:fs";
@@ -256,11 +256,12 @@ LEVELS.forEach((lv, index) => {
   }
 
   const d = sol ? p.depth() : 99;
-  if (lv.difficulty === "困难") {
-    if (d > 1) problems.push(`困难关需要 ${d} 步假设（上限 1）`);
+  const isFourth = index % 4 === 3;
+  if (isFourth) {
+    if (d !== 1) problems.push(`第 4 关挑战关逻辑深度应为 1，实际为 ${d}`);
     else stats.depth1++;
   } else {
-    if (d !== 0) problems.push(`${lv.difficulty}关需要 ${d} 步假设（应为 0）`);
+    if (d !== 0) problems.push(`常规关逻辑深度应为 0，实际为 ${d}`);
     else stats.depth0++;
   }
 
@@ -268,10 +269,10 @@ LEVELS.forEach((lv, index) => {
   if (seen.has(fp)) problems.push(`与 ${seen.get(fp)} 同构`);
   else seen.set(fp, lv.id);
 
-  if (index % 4 === 3 && lv.difficulty !== "困难") problems.push("每组第 4 关应为困难");
-  if (index % 4 !== 3 && lv.difficulty === "困难") problems.push("困难关必须落在每组第 4 关");
+  if (isFourth && !lv.challenge) problems.push("每组第 4 关应标记为 challenge");
+  if (!isFourth && lv.challenge) problems.push("challenge 必须落在每组第 4 关");
 
-  if (problems.length) errors.push({ id: lv.id, name: lv.name, problems });
+  if (problems.length) errors.push({ id: lv.id, problems });
 });
 
 const bySize = {};
@@ -296,15 +297,15 @@ console.log("水豚泡汤 · 关卡校验");
 console.log("─".repeat(52));
 console.log(`关卡数      ${stats.levels}`);
 console.log(`唯一解      ${stats.unique}`);
-console.log(`逻辑可解(0) ${stats.depth0}   （简单 + 正常）`);
-console.log(`允许 1 步   ${stats.depth1}   （困难）`);
+console.log(`常规关(0)   ${stats.depth0}`);
+console.log(`挑战关(1)   ${stats.depth1}`);
 console.log(`尺寸分布    ${Object.entries(bySize).map(([k, v]) => `${k}×${k}:${v}`).join("  ")}`);
 console.log(`同构重复    ${seen.size === stats.levels ? 0 : stats.levels - seen.size}`);
-console.log(`同尺寸组    ${25 - mixedWaves}/25`);
+console.log(`同尺寸组    ${LEVELS.length / 4 - mixedWaves}/${LEVELS.length / 4}`);
 if (errors.length) {
   console.log("\n不合格：");
-  for (const e of errors) console.log(`  ${e.id} ${e.name} — ${e.problems.join("；")}`);
+  for (const e of errors) console.log(`  ${e.id} — ${e.problems.join("；")}`);
   process.exitCode = 1;
 } else {
-  console.log("\n全部通过：100 关都能纯逻辑（或最多 1 步假设）推出唯一解。");
+  console.log(`\n全部通过：${stats.levels} 关严格遵循「3 常规(深度0) + 1 挑战(深度1)」且全部唯一解。`);
 }

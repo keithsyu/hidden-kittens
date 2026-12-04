@@ -14,6 +14,7 @@ export const PALETTE = [
   "#DBCDE2", // 香芋紫
   "#E0F0DB", // 浅苔绿
   "#E8E4F2", // 长春花
+  "#E9D8A6", // 浅麦芽（11×11 用）
 ];
 
 const labCache = new Map();
