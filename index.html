@@ -21,6 +21,55 @@
     <title>Capybara Onsen</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- 首屏图标立刻拉。当前皮肤的序列帧、衣柜棋子、爱心和棋盘背景由下面的脚本补上。
+         不拉各皮肤的通关 / 复活 / 首页静图。文件名要和 assets/store.js 的 SKINS 对齐。 -->
+    <link rel="preload" as="image" fetchpriority="high" href="./public/assets/theme/icon-milk.png" />
+    <link rel="preload" as="image" fetchpriority="high" href="./public/assets/theme/btn-skin-shop.png" />
+    <script id="art-warm">
+      (function () {
+        var base = "./public/assets/theme/";
+        var sheets = {
+          "default": "home-capybara-sheet.webp",
+          "hedgehog": "home-hedgehog-sheet.webp",
+          "glasses": "home-capybara-glasses-sheet.webp",
+          "duck": "home-duck-sheet.webp",
+          "seal": "home-seal-sheet.webp",
+          "pig": "home-pig-sheet.webp",
+          "gold-pig": "home-gold-pig-sheet.webp",
+        };
+        // 衣柜 7 张棋子缩略图，加上进关后才会用到的爱心和温泉背景。低优先级，别和首屏抢。
+        var later = [
+          "piece-capybara-default.png",
+          "piece-hedgehog.png",
+          "piece-capybara-glasses.png",
+          "piece-duck.png",
+          "piece-seal.png",
+          "piece-pig.png",
+          "piece-gold-pig.png",
+          "heart-full.png",
+          "heart-empty.png",
+          "game-bg-onsen.png",
+        ];
+        var skin = "default";
+        try {
+          var raw = localStorage.getItem("capy-onsen-v4") || localStorage.getItem("capy-onsen-v3");
+          if (raw) {
+            var id = JSON.parse(raw).skin;
+            if (sheets[id]) skin = id;
+          }
+        } catch (e) {}
+        function add(file, rel, priority) {
+          var link = document.createElement("link");
+          link.rel = rel;
+          link.as = "image";
+          link.href = base + file;
+          if (priority) link.setAttribute("fetchpriority", priority);
+          document.head.appendChild(link);
+        }
+        add(sheets[skin], "preload", "high");
+        for (var i = 0; i < later.length; i++) add(later[i], "prefetch", "");
+      })();
+    </script>
     <link rel="stylesheet" href="./assets/capy.css" />
     <script type="module" src="./assets/app.js"></script>
   </head>

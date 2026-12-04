@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // core 纯逻辑自测：不启动浏览器，直接 node 跑
 //   node tools/test-core.mjs
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -8,6 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const core = await import(pathToFileURL(path.join(root, "src/core/index.js")).href);
 const audioMod = await import(pathToFileURL(path.join(root, "src/adapters/audio.js")).href);
+const store = await import(pathToFileURL(path.join(root, "assets/store.js")).href);
 
 let failed = 0;
 function ok(name, cond, extra = "") {
@@ -391,6 +393,24 @@ console.log("─".repeat(48));
   doc.visibilityState = "visible";
   doc.dispatchEvent(new Event("visibilitychange"));
   ok("卸掉监听后不再响应", log.length === nLog);
+}
+
+/* ---------- 首屏 / 衣柜图标预热 ---------- */
+{
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const block = html.match(/<script id="art-warm">([\s\S]*?)<\/script>/);
+  ok("index.html 有图标预热脚本", !!block);
+  const src = block ? block[1] : "";
+  ok("牛奶和衣柜按钮在解析 HTML 时就 preload", html.includes('rel="preload"') && html.includes("icon-milk.png") && html.includes("btn-skin-shop.png"));
+  for (const sk of store.SKINS) {
+    ok(`预热棋子 ${sk.id}`, src.includes(sk.file));
+    ok(`预热序列帧 ${sk.id}`, src.includes(`"${sk.id}"`) && src.includes(sk.sheet));
+    ok(`不预热通关图 ${sk.id}`, !src.includes(sk.win));
+    ok(`不预热复活图 ${sk.id}`, !src.includes(sk.revive));
+    ok(`不预热首页静图 ${sk.id}`, !src.includes(`"${sk.home}"`) && !src.includes(`'${sk.home}'`));
+  }
+  ok("预热爱心和棋盘背景", src.includes("heart-full.png") && src.includes("heart-empty.png") && src.includes("game-bg-onsen.png"));
+  ok("衣柜图用 prefetch，不跟首屏抢", src.includes('"prefetch"') || src.includes("'prefetch'"));
 }
 
 console.log("─".repeat(48));
