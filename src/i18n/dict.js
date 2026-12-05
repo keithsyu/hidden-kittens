@@ -74,6 +74,7 @@ const zh = {
   /* 选关 */
   "levels.title": "选 关",
   "levels.set": "第 {n} 组",
+  "levels.chest": "温泉宝箱关",
 
   /* 棋盘 */
   "play.level": "第 {n} 关",
@@ -88,10 +89,16 @@ const zh = {
   "dock.hint": "提示",
   "dock.hintFree": "免费 1 次",
   "dock.hintAd": "看广告",
+  "dock.hintStock": "剩 {n}",
+  "dock.hintPay": "广告或金币",
+  "dock.hintCoin": "{cost} 金币",
   "dock.reveal": "额外提示",
   "dock.revealHint": "看广告",
   "dock.hypo": "假设",
   "dock.hypoHint": "草稿不扣心",
+  "item.lens": "放大镜",
+  "item.shield": "防滑护盾",
+  "item.shieldOn": "护盾中",
 
   /* Toast */
   "toast.poolDone": "这一池泡上啦，剩下的格子先锁住",
@@ -114,6 +121,11 @@ const zh = {
   "toast.skinOn": "换装成功，去棋盘上看看",
   "toast.adsOff": "广告暂时不可用",
   "toast.noHint": "提示用完了，试着自己推一推",
+  "toast.lens": "放大镜放对了一只，相关的叉已经标上",
+  "toast.lensNone": "没有可以再放的了",
+  "toast.shield": "防滑护盾已装备，第一次放错不扣心",
+  "toast.shieldOn": "护盾已经在身上了",
+  "toast.shielded": "护盾挡住了这一下，没有扣心",
 
   /* 规则弹窗 */
   "hint.howTitle": "怎么泡？",
@@ -128,6 +140,10 @@ const zh = {
   "hint.revealBody": "<p>这一只是对的：<em>第 {r} 行，第 {c} 列</em>。这个颜色剩下的格子已经跟着锁住了。</p>",
   "hint.deadTitle": "这一格推不出来",
   "hint.deadBody": "<p>当前标记和规则打架了，先用「清除」把叉号清一清。</p>",
+  "hint.payTitle": "再要一次提示",
+  "hint.payBody": "库存空了。看完广告，或花 {cost} 金币，都能再提示一次。",
+  "hint.payAd": "看广告 · 一次提示",
+  "hint.payCoin": "{cost} 金币 · 一次提示",
 
   /* 推理理由（core 只给代码，文案在这里） */
   "why.neighbor": "它挨着已经泡上的{animal}，八向都不能相邻，先划掉。",
@@ -181,6 +197,8 @@ const zh = {
   "win.levels": "回到选关",
   "win.again": "再玩一次（{cost}⚡）",
   "win.pick": "选关",
+  "win.adDouble": "看广告领双倍金币",
+  "win.adDoubleDone": "已经领过双倍",
 
   /* 皮肤衣柜 */
   "skins.title": "皮肤衣柜",
@@ -253,6 +271,7 @@ const en = {
 
   "levels.title": "Levels",
   "levels.set": "Set {n}",
+  "levels.chest": "Onsen Chest",
 
   "play.level": "Stage {n}",
   "play.stage": "Stage {n} · {size}×{size}",
@@ -266,10 +285,16 @@ const en = {
   "dock.hint": "Hint",
   "dock.hintFree": "1 free",
   "dock.hintAd": "Ad",
+  "dock.hintStock": "{n} left",
+  "dock.hintPay": "Ad or coins",
+  "dock.hintCoin": "{cost} coins",
   "dock.reveal": "Reveal",
   "dock.revealHint": "Ad",
   "dock.hypo": "Draft",
   "dock.hypoHint": "no hearts",
+  "item.lens": "Magnifier",
+  "item.shield": "Grip shield",
+  "item.shieldOn": "Shield on",
 
   "toast.poolDone": "That pool is done — the rest is locked",
   "toast.nobody": "No one is here!",
@@ -291,6 +316,11 @@ const en = {
   "toast.skinOn": "New look! Check the board",
   "toast.adsOff": "Ads aren’t available right now",
   "toast.noHint": "No hints left — try working it out",
+  "toast.lens": "Magnifier placed one and marked the ×",
+  "toast.lensNone": "Nothing left to place",
+  "toast.shield": "Grip shield on — the first miss is free",
+  "toast.shieldOn": "Shield is already on",
+  "toast.shielded": "Shield caught that — no heart lost",
 
   "hint.howTitle": "How to soak?",
   "hint.howBody": "<p>Every <b>hot-spring pool</b> (colour block), row and column holds one {animal}. They hate crowds — <b>all eight</b> neighbours are off limits.</p><p>A right pick locks the rest of that colour; a wrong one costs a heart. Not sure? Use <b>Draft</b> first.</p>",
@@ -303,6 +333,10 @@ const en = {
   "hint.revealBody": "<p>This one is correct: <em>row {r}, column {c}</em>. The rest of this colour is locked now.</p>",
   "hint.deadTitle": "Nothing to deduce here",
   "hint.deadBody": "<p>Your marks contradict the rules. Clear a few crosses first.</p>",
+  "hint.payTitle": "One more hint?",
+  "hint.payBody": "Stock is empty. Watch an ad, or spend {cost} coins, for one hint.",
+  "hint.payAd": "Ad · one hint",
+  "hint.payCoin": "{cost} coins · one hint",
 
   "why.neighbor": "It touches a {animal} that is already soaking — no neighbours, not even diagonally.",
   "why.row": "This row already has a {animal}. One per row.",
@@ -350,6 +384,8 @@ const en = {
   "win.levels": "Back to levels",
   "win.again": "Play again ({cost}⚡)",
   "win.pick": "Levels",
+  "win.adDouble": "Watch an ad for double coins",
+  "win.adDoubleDone": "Double coins claimed",
 
   "skins.title": "Wardrobe",
   "skins.coins": "{n} coins",
@@ -420,6 +456,7 @@ const ja = {
 
   "levels.title": "ステージ",
   "levels.set": "グループ {n}",
+  "levels.chest": "温泉宝箱",
 
   "play.level": "ステージ {n}",
   "play.stage": "ステージ {n} · {size}×{size}",
@@ -433,10 +470,16 @@ const ja = {
   "dock.hint": "ヒント",
   "dock.hintFree": "1回無料",
   "dock.hintAd": "広告",
+  "dock.hintStock": "残り{n}",
+  "dock.hintPay": "広告かコイン",
+  "dock.hintCoin": "{cost}コイン",
   "dock.reveal": "答え",
   "dock.revealHint": "広告",
   "dock.hypo": "仮置き",
   "dock.hypoHint": "下書き",
+  "item.lens": "虫眼鏡",
+  "item.shield": "滑り止め",
+  "item.shieldOn": "装備中",
 
   "toast.poolDone": "この湯船は完成、残りはロック",
   "toast.nobody": "ここにはいませんよ！",
@@ -458,6 +501,11 @@ const ja = {
   "toast.skinOn": "着替え完了、盤面を見てみましょう",
   "toast.adsOff": "いま広告が使えません",
   "toast.noHint": "ヒントは使い切りました。自分で推理してみましょう",
+  "toast.lens": "虫眼鏡で1匹確定。関連の×も付きました",
+  "toast.lensNone": "もう置く場所はありません",
+  "toast.shield": "滑り止めを装備。最初の1回はハートを守ります",
+  "toast.shieldOn": "すでに装備中です",
+  "toast.shielded": "滑り止めが受けました。ハートはそのまま",
 
   "hint.howTitle": "あそびかた",
   "hint.howBody": "<p><b>湯船</b>（同じ色のブロック）・たて・よこ、それぞれに{animal}は1匹だけ。{animal}は混み合うのが苦手で、<b>斜めを含む8方向</b>もダメです。</p><p>正解のマスは湯船が完成して同色の残りがロックされ、まちがえると赤いバツとハート1個を失います。迷ったら「仮置き」で下書きを。</p>",
@@ -470,6 +518,10 @@ const ja = {
   "hint.revealBody": "<p>正解はこちら：<em>{r}行 {c}列</em>。同色の残りはロックされました。</p>",
   "hint.deadTitle": "ここでは導けません",
   "hint.deadBody": "<p>いまのマークはルールと矛盾しています。「消す」でバツを整理しましょう。</p>",
+  "hint.payTitle": "ヒントをもう一度？",
+  "hint.payBody": "在庫がありません。広告を見るか、{cost}コインでヒントを1回。",
+  "hint.payAd": "広告 · ヒント1回",
+  "hint.payCoin": "{cost}コイン · ヒント1回",
 
   "why.neighbor": "すでに入っている{animal}の隣です。斜めも含めて隣り合えません。",
   "why.row": "この行にはもう{animal}がいます。1行に1匹だけ。",
@@ -517,6 +569,8 @@ const ja = {
   "win.levels": "ステージ一覧へ",
   "win.again": "もう一度（{cost}⚡）",
   "win.pick": "ステージ",
+  "win.adDouble": "広告でコイン2倍",
+  "win.adDoubleDone": "2倍は受け取り済み",
 
   "skins.title": "着せ替え",
   "skins.coins": "コイン {n}",
@@ -587,6 +641,7 @@ const ko = {
 
   "levels.title": "레벨",
   "levels.set": "{n}번째 묶음",
+  "levels.chest": "온천 보물",
 
   "play.level": "{n}단계",
   "play.stage": "{n}단계 · {size}×{size}",
@@ -600,10 +655,16 @@ const ko = {
   "dock.hint": "힌트",
   "dock.hintFree": "1회 무료",
   "dock.hintAd": "광고",
+  "dock.hintStock": "{n}개 남음",
+  "dock.hintPay": "광고 또는 코인",
+  "dock.hintCoin": "코인 {cost}",
   "dock.reveal": "정답",
   "dock.revealHint": "광고",
   "dock.hypo": "가정",
   "dock.hypoHint": "연습",
+  "item.lens": "돋보기",
+  "item.shield": "미끄럼 방지",
+  "item.shieldOn": "보호 중",
 
   "toast.poolDone": "이 탕은 완성! 나머지는 잠깁니다",
   "toast.nobody": "여긴 아무도 없어요!",
@@ -625,6 +686,11 @@ const ko = {
   "toast.skinOn": "갈아입었어요. 보드를 확인해 보세요",
   "toast.adsOff": "지금은 광고를 쓸 수 없어요",
   "toast.noHint": "힌트를 다 썼어요. 직접 추리해 볼까요",
+  "toast.lens": "돋보기로 한 마리 맞추고 ×를 표시했어요",
+  "toast.lensNone": "더 놓을 곳이 없어요",
+  "toast.shield": "미끄럼 방지 장착. 첫 실수는 하트를 지켜요",
+  "toast.shieldOn": "이미 장착되어 있어요",
+  "toast.shielded": "방패가 막았어요. 하트는 그대로",
 
   "hint.howTitle": "어떻게 놓나요?",
   "hint.howBody": "<p><b>온천 탕</b>(같은 색 블록)·가로줄·세로줄마다 {animal}는 딱 한 마리. {animal}는 붐비는 걸 싫어해서 <b>대각선까지 8방향</b> 모두 안 됩니다.</p><p>정답이면 그 탕이 완성되고 같은 색 나머지 칸이 잠깁니다. 틀리면 빨간 X와 하트 1개를 잃어요. 헷갈리면 <b>가정</b>으로 먼저 연습해 보세요.</p>",
@@ -637,6 +703,10 @@ const ko = {
   "hint.revealBody": "<p>정답은 여기: <em>{r}행 {c}열</em>. 같은 색 나머지는 잠겼어요.</p>",
   "hint.deadTitle": "여기선 못 풀겠어요",
   "hint.deadBody": "<p>지금 표시가 규칙과 부딪혀요. ‘지우기’로 X를 정리해 보세요.</p>",
+  "hint.payTitle": "힌트 한 번 더?",
+  "hint.payBody": "재고가 없어요. 광고를 보거나 코인 {cost}로 힌트 1회.",
+  "hint.payAd": "광고 · 힌트 1회",
+  "hint.payCoin": "코인 {cost} · 힌트 1회",
 
   "why.neighbor": "이미 들어간 {animal} 옆이에요. 대각선까지 붙을 수 없어요.",
   "why.row": "이 줄에는 이미 {animal}가 있어요. 한 줄에 한 마리.",
@@ -684,6 +754,8 @@ const ko = {
   "win.levels": "레벨 목록으로",
   "win.again": "다시 하기 ({cost}⚡)",
   "win.pick": "레벨",
+  "win.adDouble": "광고 보고 코인 2배",
+  "win.adDoubleDone": "2배는 받았어요",
 
   "skins.title": "옷장",
   "skins.coins": "코인 {n}",

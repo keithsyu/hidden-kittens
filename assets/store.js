@@ -18,6 +18,7 @@ import {
   canEnter,
   clearRewardOf,
   regenStamina,
+  hasLevelFreeHint,
 } from "../src/core/economy.js";
 import { LEVELS } from "../src/core/levels.js";
 
@@ -249,7 +250,20 @@ export function clearRun() {
 
 /* ------------------------------ 皮肤 / 提示 / 教程 ------------------------------ */
 export function hasFreeHint(levelId) {
-  return !load().freeHints[levelId];
+  return hasLevelFreeHint(levelId, load().freeHints);
+}
+
+export function hintStock() {
+  return load().hintStock;
+}
+
+/** 用掉一次全局提示库存。没有就返回 false，不改存档。 */
+export function spendHintStock() {
+  const s = load();
+  if (s.hintStock <= 0) return false;
+  s.hintStock -= 1;
+  persist();
+  return true;
 }
 
 export function useFreeHint(levelId) {

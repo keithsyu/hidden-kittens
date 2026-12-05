@@ -26,6 +26,7 @@ export class Board {
     this.timeLeft = timeLeft;
     this.hypo = false;
     this.done = false;
+    this.shield = 0; // 防滑护盾：>0 时下一次放错不扣心，红叉照打
   }
 
   static fromJSON(level, data) {
@@ -42,6 +43,7 @@ export class Board {
     b.water = toSet(data.water);
     b.hypo = !!data.hypo;
     b.done = !!data.done;
+    b.shield = Math.max(0, Math.floor(Number(data.shield) || 0));
     return b;
   }
 
@@ -57,6 +59,7 @@ export class Board {
       timeLeft: this.timeLeft,
       hypo: this.hypo,
       done: this.done,
+      shield: this.shield,
     };
   }
 
@@ -110,8 +113,21 @@ export class Board {
     }
 
     this.reds.add(i);
-    this.hearts = Math.max(0, this.hearts - 1);
-    return { kind: PLACE.WRONG, hearts: this.hearts };
+    let absorbed = false;
+    if (this.shield > 0) {
+      this.shield -= 1;
+      absorbed = true;
+    } else {
+      this.hearts = Math.max(0, this.hearts - 1);
+    }
+    return { kind: PLACE.WRONG, hearts: this.hearts, absorbed };
+  }
+
+  /** 装备一层防滑护盾。已经有的话不再叠。 */
+  armShield() {
+    if (this.shield > 0) return false;
+    this.shield = 1;
+    return true;
   }
 
   /** 正式模式：单击划 / 取消自己的叉 */

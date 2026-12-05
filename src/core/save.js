@@ -6,6 +6,7 @@ import {
   regenStamina,
   timeLimitOf,
   MAX_HEARTS,
+  HINT_STOCK_START,
 } from "./economy.js";
 
 export const SAVE_VERSION = 4;
@@ -27,6 +28,7 @@ export function defaultSave(now = Date.now()) {
     owned: { default: true },
     tutorialDone: false,
     freeHints: {},
+    hintStock: HINT_STOCK_START,
     run: null,
   };
 }
@@ -75,6 +77,11 @@ export function normalizeSave(raw, now = Date.now()) {
   s.owned = isObj(raw.owned) ? { default: true, ...raw.owned } : { default: true };
   s.tutorialDone = !!raw.tutorialDone;
   s.freeHints = isObj(raw.freeHints) ? { ...raw.freeHints } : {};
+  // 老存档没有库存字段：按新规则从 2 次开始，不把已经用过的每关免费提示折算进来
+  s.hintStock =
+    raw.hintStock == null
+      ? HINT_STOCK_START
+      : Math.max(0, Math.floor(num(raw.hintStock)));
 
   // 体力：按离线时间补算
   const regen = regenStamina(s.stamina, s.staminaAt, now);
@@ -121,6 +128,7 @@ export function normalizeSave(raw, now = Date.now()) {
           timeLeft: Math.max(0, Math.min(limit + 600, Math.floor(num(b.timeLeft, limit)))),
           hypo: !!b.hypo,
           done: false,
+          shield: Math.max(0, Math.floor(num(b.shield))),
         },
       };
     }
