@@ -513,6 +513,110 @@ console.log("─".repeat(48));
   ok("衣柜图用 prefetch，不跟首屏抢", src.includes('"prefetch"') || src.includes("'prefetch'"));
 }
 
+/* ---------- 200 关重排 / 宝箱 / 提示 / 道具 / 旧存档 ---------- */
+{
+  const {
+    LEVELS,
+    SAVE_KEY,
+    HINT_STOCK_START,
+    HINT_COIN_COST,
+    LENS_COST,
+    SHIELD_COST,
+    CLEAR_REWARD_BY_SIZE,
+    clearRewardOf,
+    hasLevelFreeHint,
+    hintSource,
+    victoryAdDoubleOffered,
+    adDoubleBonus,
+    defaultSave,
+    normalizeSave,
+    Board,
+  } = core;
+
+  const expectSize = (n) => (n <= 5 ? 5 : n <= 20 ? 6 : n <= 55 ? 7 : n <= 120 ? 8 : n <= 160 ? 9 : 10);
+  const bad = [];
+  LEVELS.forEach((lv, i) => {
+    const n = i + 1;
+    const id = String(n).padStart(3, "0");
+    if (lv.id !== id || lv.size !== expectSize(n)) bad.push(id);
+    if (lv.regions.length !== lv.size * lv.size || lv.solution.length !== lv.size) bad.push(id + ":len");
+    if (!!lv.chest !== (n % 4 === 0)) bad.push(id + ":chest");
+    const rows = new Set(lv.solution.map((c) => Math.floor(c / lv.size)));
+    if (rows.size !== lv.size || lv.solution.some((c) => c < 0 || c >= lv.size * lv.size)) bad.push(id + ":sol");
+  });
+  ok("200 关 id / 尺寸梯度 / 宝箱关", LEVELS.length === 200 && bad.length === 0, bad.slice(0, 6).join(","));
+
+  const chest = LEVELS[3];
+  const plain = LEVELS[0];
+  ok("宝箱关基础金币翻倍", chest.chest === true && clearRewardOf(chest) === CLEAR_REWARD_BY_SIZE[chest.size] * 2);
+  ok("常规关不翻倍", !plain.chest && clearRewardOf(plain) === CLEAR_REWARD_BY_SIZE[plain.size]);
+  ok("看广告再领一份同等金币", adDoubleBonus(clearRewardOf(chest)) === clearRewardOf(chest));
+  ok("普通网页不给结算双倍按钮", victoryAdDoubleOffered(false) === false && victoryAdDoubleOffered(true) === true);
+
+  ok("新档提示库存是 2", defaultSave().hintStock === HINT_STOCK_START && HINT_STOCK_START === 2);
+  ok("只有 1–5 关有每关免费提示", hasLevelFreeHint("001", {}) && hasLevelFreeHint("005", {}) && !hasLevelFreeHint("006", {}));
+  ok("用过的免费提示不再送", !hasLevelFreeHint("003", { "003": 1 }));
+  ok("有免费就不用库存", hintSource({ free: true, stock: 2, ads: false }) === "free");
+  ok("没免费先扣库存", hintSource({ free: false, stock: 1, ads: true }) === "stock");
+  ok("库存空了可以广告或 30 金币", hintSource({ free: false, stock: 0, ads: true }) === "ad-or-coin" && HINT_COIN_COST === 30);
+  ok("没有广告时只剩金币", hintSource({ free: false, stock: 0, ads: false }) === "coin");
+
+  const now = 1_800_000_000_000;
+  const old = normalizeSave(
+    { v: 4, coins: 80, cleared: { "001": 1, "006": 1, "200": 1 }, freeHints: { "001": 1 }, unlocked: 5, skin: "default", owned: { default: true } },
+    now
+  );
+  ok("SAVE_KEY 仍是 capy-onsen-v4", SAVE_KEY === "capy-onsen-v4" && old.v === 4);
+  ok("旧 v4 没有库存字段时从 2 开始", old.hintStock === 2 && old.coins === 80);
+  ok("旧通关 id 仍能对上", old.cleared["001"] === 1 && old.cleared["006"] === 1 && old.cleared["200"] === 1);
+  ok("1 关已用过的免费次数保留", !hasLevelFreeHint("001", old.freeHints) && hasLevelFreeHint("002", old.freeHints));
+  const zero = normalizeSave({ v: 4, hintStock: 0, coins: 3, cleared: {} }, now);
+  ok("显式库存 0 不会被填回 2", zero.hintStock === 0 && zero.coins === 3);
+
+  const lv = LEVELS[0];
+  const lens = new Board(lv, { hearts: 3, timeLeft: 100 });
+  const cell = lv.solution[0];
+  const placed = lens.place(cell);
+  const region = lv.regions[cell];
+  const rest = lv.regions.map((g, i) => (g === region && i !== cell ? i : -1)).filter((i) => i >= 0);
+  ok("放大镜按正确落子放 1 只", placed.kind === "right" && lens.cats.has(cell) && lens.hearts === 3 && LENS_COST === 30);
+  ok("同色块其余格子锁成叉", rest.length > 0 && rest.every((i) => lens.isWater(i) && lens.isLocked(i)));
+
+  const shield = new Board(lv, { hearts: 3, timeLeft: 100 });
+  const badCells = lv.regions.map((_, i) => i).filter((i) => !lv.solution.includes(i));
+  ok("护盾只能装备一层", shield.armShield() === true && shield.armShield() === false && SHIELD_COST === 40);
+  const first = shield.place(badCells[0]);
+  ok("第一次放错不扣心，红叉还在", first.absorbed === true && shield.hearts === 3 && shield.isRed(badCells[0]));
+  const second = shield.place(badCells[1]);
+  ok("护盾用完后再放错扣心", second.absorbed !== true && shield.hearts === 2 && shield.isRed(badCells[1]));
+
+  const snap = normalizeSave(
+    {
+      ...defaultSave(now),
+      run: {
+        id: lv.id,
+        board: { cats: [cell], reds: [], marks: [], hearts: 3, timeLeft: 40, shield: 1 },
+      },
+    },
+    now
+  );
+  ok("护盾跟着残局存档走", snap.run && snap.run.board.shield === 1 && snap.run.board.cats[0] === cell);
+
+  const dict = await import(pathToFileURL(path.join(root, "src/i18n/dict.js")).href);
+  for (const lang of ["zh", "en", "ja", "ko"]) {
+    const m = dict.MESSAGES[lang];
+    ok(
+      `${lang} 有宝箱、双倍、道具、提示文案`,
+      !!(m["levels.chest"] && m["win.adDouble"] && m["item.lens"] && m["item.shield"] && m["hint.payAd"] && m["hint.payCoin"])
+    );
+  }
+  ok("中文宝箱关与双倍按钮用指定文案", dict.MESSAGES.zh["levels.chest"] === "温泉宝箱关" && dict.MESSAGES.zh["win.adDouble"] === "看广告领双倍金币");
+  ok("中文道具名", dict.MESSAGES.zh["item.lens"] === "放大镜" && dict.MESSAGES.zh["item.shield"] === "防滑护盾");
+
+  const ads = await import(pathToFileURL(path.join(root, "src/adapters/ads.js")).href);
+  ok("无 SDK 的普通环境不开启假广告", ads.adAdapter.mode === "none" && ads.adAdapter.supported === false);
+}
+
 console.log("─".repeat(48));
 console.log(failed ? `${failed} 项失败` : "全部通过");
 process.exit(failed ? 1 : 0);

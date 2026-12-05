@@ -235,6 +235,7 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
 .lv-btn .d { font-size: 9px; letter-spacing: 0.06em; color: var(--muted-2); }
 .lv-btn.hard { background: #fdeee0; border-color: #f0d3b4; }
 .lv-btn.hard .n { color: #c07a3f; }
+.lv-btn.hard .d { font-size: 8px; letter-spacing: 0; line-height: 1.15; text-align: center; padding: 0 2px; }
 .lv-btn.done { background: #eef2e6; border-color: #dbe3cb; }
 .lv-btn.done .n { color: #7f8f6a; }
 .lv-btn.done::after {
@@ -342,10 +343,10 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
   border-top: 1px solid #f6ecd9;
 }
 .dock button {
-  flex: 1; border-radius: 14px; background: var(--chip); border: 2px solid var(--chip-line);
+  flex: 1; min-width: 0; border-radius: 14px; background: var(--chip); border: 2px solid var(--chip-line);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; font-size: 11px; color: #b08052; font-weight: 700; letter-spacing: 0.02em;
-  position: relative;
+  position: relative; line-height: 1.15;
 }
 .dock button .k { font-size: 10px; color: var(--muted-2); font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .dock button[disabled] { opacity: 0.45; }
@@ -433,6 +434,8 @@ html[lang="en"] .btn, html[lang="en"] .card .cta { letter-spacing: 0.07em; }
   display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 0 var(--accent-dark);
 }
 .card .cta:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--accent-dark); }
+.card .cta.ad-double { letter-spacing: 0.04em; font-size: 13px; }
+.card .cta.ad-double:disabled { opacity: 0.55; }
 .card .sub-actions { display: flex; gap: 10px; width: 100%; margin-top: 10px; }
 .card .sub-actions button {
   flex: 1; height: 38px; border-radius: 12px; background: var(--chip);

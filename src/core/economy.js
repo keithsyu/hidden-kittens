@@ -11,6 +11,12 @@ export const MILK_COST = 40; // 一杯牛奶 40 金币
 export const MILK_GAIN = 15; // 一杯回 15 点体力
 export const AD_COIN_REWARD = 50; // 看一次广告 50 金币
 
+export const HINT_STOCK_START = 2; // 全局提示库存的初始数量
+export const FREE_HINT_MAX_LEVEL = 5; // 仅 1–5 关保留每关 1 次免费提示
+export const HINT_COIN_COST = 30; // 库存空了之后，一次提示的金币价
+export const LENS_COST = 30; // 放大镜：立刻放对 1 只
+export const SHIELD_COST = 40; // 防滑护盾：吸收本关第一次放错
+
 export const REVIVE_COST = 120; // 花金币满血复活
 export const EXTEND_COST = 80; // 花金币续时
 export const EXTEND_SECONDS = 60;
@@ -32,16 +38,36 @@ export const CLEAR_REWARD_BY_SIZE = {
 };
 export const CHALLENGE_BONUS = 15;
 
-export function isChallengeLevel(levelOrId, index = -1) {
+/** 关卡序号（"004" / 4 → 4）。对不上就返回 0。 */
+export function levelNumber(levelOrId) {
+  const raw = typeof levelOrId === "object" && levelOrId !== null ? levelOrId.id : levelOrId;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/** 每 4 关的最后一关是温泉宝箱关。显式 chest / challenge 优先于序号。 */
+export function isChestLevel(levelOrId, index = -1) {
   if (typeof levelOrId === "object" && levelOrId !== null) {
+    if (typeof levelOrId.chest === "boolean") return levelOrId.chest;
     if (typeof levelOrId.challenge === "boolean") return levelOrId.challenge;
-    if (typeof levelOrId.id === "string") {
-      const n = Number(levelOrId.id);
-      if (Number.isFinite(n) && n > 0) return n % 4 === 0;
+    if (levelOrId.id != null) {
+      const n = levelNumber(levelOrId.id);
+      if (n > 0) return n % 4 === 0;
     }
   }
+  const n = levelNumber(levelOrId);
+  if (n > 0 && (typeof levelOrId === "string" || typeof levelOrId === "number")) return n % 4 === 0;
   if (index >= 0) return index % 4 === 3;
   return false;
+}
+
+/** 旧名字：宝箱关沿用挑战关的位置（每 4 关一关）。 */
+export function isChallengeLevel(levelOrId, index = -1) {
+  return isChestLevel(levelOrId, index);
+}
+
+function rewardBase(size) {
+  return CLEAR_REWARD_BY_SIZE[size] || (size >= 11 ? 40 : 15);
 }
 
 export function timeLimitOf(sizeOrLevel) {
@@ -54,15 +80,48 @@ export function timeLimitOf(sizeOrLevel) {
   return TIME_LIMIT_BY_SIZE.large;
 }
 
+/** 通关基础金币。宝箱关把这一档的基础奖励翻倍（不再另加挑战加分）。 */
 export function clearRewardOf(levelOrSize, isChallenge = false) {
   if (typeof levelOrSize === "object" && levelOrSize !== null) {
     const size = Number(levelOrSize.size) || 5;
-    const base = CLEAR_REWARD_BY_SIZE[size] || (size >= 11 ? 40 : 15);
-    return base + (isChallengeLevel(levelOrSize) ? CHALLENGE_BONUS : 0);
+    const base = rewardBase(size);
+    return isChestLevel(levelOrSize) ? base * 2 : base;
   }
   const size = Number(levelOrSize) || 5;
-  const base = CLEAR_REWARD_BY_SIZE[size] || (size >= 11 ? 40 : 15);
-  return base + (isChallenge ? CHALLENGE_BONUS : 0);
+  const base = rewardBase(size);
+  return isChallenge ? base * 2 : base;
+}
+
+/** 看广告再领一份同等金币，使本关实得变成两倍。 */
+export function adDoubleBonus(reward) {
+  const n = Math.floor(Number(reward));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** 普通网页没有广告通道时，结算弹窗不放「看广告领双倍」。 */
+export function victoryAdDoubleOffered(adsSupported) {
+  return !!adsSupported;
+}
+
+/**
+ * 这一关还有没有「每关 1 次」的免费提示。
+ * 只有 1–5 关有；6 关起永远没有，即使用过的记录里没写这一关。
+ */
+export function hasLevelFreeHint(levelId, freeHints) {
+  const n = levelNumber(levelId);
+  if (n < 1 || n > FREE_HINT_MAX_LEVEL) return false;
+  const id = String(n).padStart(3, "0");
+  return !(freeHints && freeHints[id]);
+}
+
+/**
+ * 提示从哪来：免费关卡次数 > 全局库存 > 广告或 30 金币。
+ * 没有广告时只剩金币，调用方不要画出假广告按钮。
+ */
+export function hintSource({ free = false, stock = 0, ads = false } = {}) {
+  if (free) return "free";
+  if (stock > 0) return "stock";
+  return ads ? "ad-or-coin" : "coin";
 }
 
 /* ------------------------------ 体力 ------------------------------ */

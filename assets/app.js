@@ -21,6 +21,13 @@ import {
   EXTEND_SECONDS,
   timeLimitOf,
   msToNextStamina,
+  isChestLevel,
+  hintSource,
+  HINT_COIN_COST,
+  LENS_COST,
+  SHIELD_COST,
+  adDoubleBonus,
+  victoryAdDoubleOffered,
 } from "../src/core/index.js";
 import * as S from "./store.js";
 import { bindVictoryClickGuard } from "./victory-click.js";
@@ -299,13 +306,13 @@ function screenLevels() {
               .map((lv, wiIdx) => {
                 const idx = wi * 4 + wiIdx;
                 const locked = idx > s.unlocked;
-                const challenge = !!lv.challenge || idx % 4 === 3;
+                const chest = isChestLevel(lv, idx);
                 return `
-              <button class="lv-btn ${challenge ? "hard" : ""} ${
+              <button class="lv-btn ${chest ? "hard" : ""} ${
                   s.cleared[lv.id] ? "done" : ""
                 } ${locked ? "locked" : ""}" data-act="open" data-id="${lv.id}">
                 <span class="n">${locked ? LOCK_ICON : Number(lv.id)}</span>
-                <span class="d">${lv.size}×${lv.size}</span>
+                <span class="d">${chest ? t("levels.chest") : `${lv.size}×${lv.size}`}</span>
               </button>`;
               })
               .join("")}
@@ -355,7 +362,7 @@ function screenPlay(id, opts = {}) {
     index: idx,
     tutorial,
     resumed,
-    freeHint: resumed ? !!(s.run && s.run.freeHint) : S.hasFreeHint(level.id),
+    freeHint: (resumed ? !!(s.run && s.run.freeHint) : true) && S.hasFreeHint(level.id),
     startedAt: Date.now(),
   };
 
@@ -387,6 +394,12 @@ function screenPlay(id, opts = {}) {
             : ""
         }
         <button data-act="hypo">${t("dock.hypo")}<span class="k">${t("dock.hypoHint")}</span></button>
+        ${
+          tutorial
+            ? ""
+            : `<button data-act="lens">${t("item.lens")}<span class="k">${LENS_COST}</span></button>
+        <button data-act="shield">${t("item.shield")}<span class="k" data-shield-cost>${SHIELD_COST}</span></button>`
+        }
       </div>
       <div class="toast" data-toast></div>
     </div>`;
@@ -405,7 +418,8 @@ function screenPlay(id, opts = {}) {
 
 /** 棋盘上方那行小字：只保留干净的尺寸信息 */
 function statusLine(level) {
-  return `${level.size}×${level.size}`;
+  const size = `${level.size}×${level.size}`;
+  return isChestLevel(level) ? `${t("levels.chest")} · ${size}` : size;
 }
 
 function buildBoard() {
@@ -519,12 +533,13 @@ function paintAll() {
   updateTimer(b.timeLeft);
 
   const hintCost = app.querySelector("[data-hint-cost]");
-  if (hintCost) {
-    hintCost.textContent = game.freeHint
-      ? t("dock.hintFree")
-      : adsOn()
-      ? t("dock.hintAd")
-      : "";
+  if (hintCost) hintCost.textContent = hintCostText();
+
+  const shieldBtn = app.querySelector('[data-act="shield"]');
+  if (shieldBtn) {
+    shieldBtn.classList.toggle("on", b.shield > 0);
+    const k = shieldBtn.querySelector("[data-shield-cost]");
+    if (k) k.textContent = b.shield > 0 ? t("item.shieldOn") : String(SHIELD_COST);
   }
 
   const hypoBtn = app.querySelector('[data-act="hypo"]');
@@ -606,6 +621,12 @@ function persistRun() {
 }
 
 /* ------------------------------ 交互 ------------------------------ */
+function hideToast() {
+  const el = app.querySelector("[data-toast]");
+  if (el) el.classList.remove("on");
+  clearTimeout(toastTimer);
+}
+
 function toast(msg) {
   // 首页 / 选关没有棋盘，缺 toast 节点时补一个，保证提示都能看到
   let el = app.querySelector("[data-toast]");
@@ -652,10 +673,18 @@ function placeAt(i) {
       el.classList.add("shake");
       setTimeout(() => el.classList.remove("shake"), 340);
     }
-    toast(t("toast.nobody"));
+    toast(res.absorbed ? t("toast.shielded") : t("toast.nobody"));
     if (!game.tutorial) persistRun();
-    if (b.hearts <= 0 && !game.tutorial) setTimeout(showRevive, 380);
+    if (b.hearts <= 0 && !res.absorbed && !game.tutorial) setTimeout(showRevive, 380);
   }
+}
+
+function hintCostText() {
+  const src = hintSource({ free: game && game.freeHint, stock: S.hintStock(), ads: adsOn() });
+  if (src === "free") return t("dock.hintFree");
+  if (src === "stock") return t("dock.hintStock", { n: S.hintStock() });
+  if (src === "ad-or-coin") return t("dock.hintPay");
+  return t("dock.hintCoin", { cost: HINT_COIN_COST });
 }
 
 function tap(i) {
@@ -860,18 +889,94 @@ function doReveal() {
 }
 
 function useHint() {
-  if (game.freeHint) {
+  if (!game || game.board.done) return;
+  const src = hintSource({ free: game.freeHint, stock: S.hintStock(), ads: adsOn() });
+  if (src === "free") {
     game.freeHint = false;
     S.useFreeHint(game.level.id);
     paintAll();
     doHint();
     return;
   }
-  if (!adsOn()) {
-    toast(t("toast.noHint"));
+  if (src === "stock") {
+    if (!S.spendHintStock()) return;
+    paintAll();
+    doHint();
     return;
   }
-  askAd("hint", t("ad.reward.hint"), () => doHint());
+  openHintPay(src === "ad-or-coin");
+}
+
+/** 库存空了：看广告，或者花 30 金币。没有广告通道时只显示金币。 */
+function openHintPay(withAd) {
+  const coin = `<button class="${withAd ? "" : "cta"}" data-act="hint-coin">${t("hint.payCoin", { cost: HINT_COIN_COST })}</button>`;
+  const later = `<button data-act="close">${t("ad.later")}</button>`;
+  const el = modal(
+    `<h3>${t("hint.payTitle")}</h3>
+     <p>${t("hint.payBody", { cost: HINT_COIN_COST })}</p>
+     ${
+       withAd
+         ? `<button class="cta" data-act="hint-ad">${t("hint.payAd")}</button>
+            <div class="sub-actions">${coin}${later}</div>`
+         : `${coin}<div class="sub-actions">${later}</div>`
+     }`,
+    { name: "hint-pay", dismiss: true }
+  );
+  const adBtn = el.querySelector('[data-act="hint-ad"]');
+  if (adBtn)
+    adBtn.addEventListener("click", () => {
+      closeOverlays();
+      askAd("hint", t("ad.reward.hint"), () => doHint());
+    });
+  el.querySelector('[data-act="hint-coin"]').addEventListener("click", () => {
+    if (!S.spendCoins(HINT_COIN_COST)) {
+      toast(t("toast.noCoins"));
+      return;
+    }
+    closeOverlays();
+    doHint();
+  });
+  el.querySelector('[data-act="close"]').addEventListener("click", closeOverlays);
+}
+
+/** 放大镜：花金币，立刻放对一只。同色块其余格子走 place() 的锁定叉。 */
+function useLens() {
+  if (!game || game.board.done || game.tutorial) return;
+  const i = nextCat(game.level, game.board.cats);
+  if (i < 0) {
+    toast(t("toast.lensNone"));
+    return;
+  }
+  if (!S.spendCoins(LENS_COST)) {
+    toast(t("toast.noCoins"));
+    return;
+  }
+  const res = game.board.place(i);
+  if (res.kind !== PLACE.RIGHT) {
+    S.addCoins(LENS_COST);
+    return;
+  }
+  paintAll();
+  persistRun();
+  if (res.solved) win();
+  else toast(t("toast.lens"));
+}
+
+/** 防滑护盾：花金币，本关第一次放错不扣心，红叉照打。 */
+function useShield() {
+  if (!game || game.board.done || game.tutorial) return;
+  if (game.board.shield > 0) {
+    toast(t("toast.shieldOn"));
+    return;
+  }
+  if (!S.spendCoins(SHIELD_COST)) {
+    toast(t("toast.noCoins"));
+    return;
+  }
+  game.board.armShield();
+  paintAll();
+  persistRun();
+  toast(t("toast.shield"));
 }
 
 function useReveal() {
@@ -1100,7 +1205,8 @@ function restartLevel() {
 
 /** 关卡标题统一只保留干净格式：第 64 关 · 7×7 / Stage 64 · 7×7 等 */
 function stageName(level, idx) {
-  return t("play.stage", { n: idx + 1, size: level.size });
+  const base = t("play.stage", { n: idx + 1, size: level.size });
+  return isChestLevel(level) ? `${base} · ${t("levels.chest")}` : base;
 }
 
 /** 顶栏标题：尺寸单独成段，窄屏靠 CSS 隐掉（棋盘上方已经有 11×11，不必挤在这里） */
@@ -1123,6 +1229,7 @@ function win() {
     return;
   }
   stopClock();
+  hideToast();
   const level = game.level;
   const elapsed = Date.now() - game.startedAt;
   const { reward, coins } = S.clearLevel(level.id, level, elapsed);
@@ -1130,11 +1237,13 @@ function win() {
   const isLast = idx >= LEVELS.length - 1;
   const next = LEVELS[Math.min(idx + 1, LEVELS.length - 1)].id;
 
+  const offerDouble = victoryAdDoubleOffered(adsOn());
   const el = modal(
     `${artImg(skin().win, "art")}
      <h3>${t("win.title")}</h3>
-     <p>${t("win.body", { name: stageName(level, idx), time: clockText(elapsed / 1000), coins: reward, total: coins })}</p>
+     <p data-win-body>${t("win.body", { name: stageName(level, idx), time: clockText(elapsed / 1000), coins: reward, total: coins })}</p>
      <button class="cta" data-act="next">${isLast ? t("win.levels") : t("win.next")}</button>
+     ${offerDouble ? `<button class="cta ad-double" data-act="win-double">${t("win.adDouble")}</button>` : ""}
      <div class="sub-actions">
        <button data-act="again">${t("win.again", { cost: ENTER_COST })}</button>
        <button data-act="pick">${t("win.pick")}</button>
@@ -1158,6 +1267,32 @@ function win() {
     closeOverlays();
     location.hash = "#/levels";
   });
+  const doubleBtn = el.querySelector('[data-act="win-double"]');
+  if (doubleBtn)
+    doubleBtn.addEventListener("click", async () => {
+      if (doubleBtn.disabled) return;
+      doubleBtn.disabled = true;
+      const ok = await adAdapter.showRewarded("win");
+      syncGameplay();
+      if (!ok) {
+        doubleBtn.disabled = false;
+        toast(t("toast.adFail"));
+        return;
+      }
+      const extra = adDoubleBonus(reward);
+      const total = S.addCoins(extra);
+      const body = el.querySelector("[data-win-body]");
+      if (body) {
+        body.innerHTML = t("win.body", {
+          name: stageName(level, idx),
+          time: clockText(elapsed / 1000),
+          coins: reward + extra,
+          total,
+        });
+      }
+      doubleBtn.textContent = t("win.adDoubleDone");
+      toast(t("toast.coins", { n: extra }));
+    });
 }
 
 /* ------------------------------ 皮肤衣柜 ------------------------------ */
@@ -1429,6 +1564,10 @@ app.addEventListener("click", async (e) => {
     toast(t("toast.cleared"));
   } else if (act === "hint") {
     if (game && !game.board.done) useHint();
+  } else if (act === "lens") {
+    useLens();
+  } else if (act === "shield") {
+    useShield();
   } else if (act === "reveal") {
     if (game && !game.board.done) useReveal();
   } else if (act === "hypo") {
